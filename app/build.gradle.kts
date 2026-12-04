@@ -23,8 +23,8 @@ android {
         applicationId = "com.takeyourbrain.app"
         minSdk = 33
         targetSdk = 37
-        versionCode = 2
-        versionName = "1.1"
+        versionCode = 3
+        versionName = "1.2"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -98,6 +98,9 @@ dependencies {
 
     // Haze — размытие того, что под панелью (стеклянный стиль)
     implementation(libs.haze)
+
+    // Reorderable — перетаскивание задач в списке (долгое нажатие)
+    implementation(libs.reorderable)
 
     testImplementation(libs.junit)
     androidTestImplementation(platform(libs.androidx.compose.bom))

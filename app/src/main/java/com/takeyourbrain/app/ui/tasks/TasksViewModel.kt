@@ -20,7 +20,7 @@ import java.time.LocalDateTime
 
 data class TasksUiState(
     val isLoading: Boolean = true,
-    val active: List<Task> = emptyList(), // сначала сработавшие, потом по времени напоминания
+    val active: List<Task> = emptyList(), // в порядке, который задал пользователь
     val done: List<Task> = emptyList(),   // выполненные разовые, новые сверху
     val exactAlarms: Boolean = true,      // разрешены ли точные будильники
     val toBuy: Int = 0,                   // сколько покупок во всех списках (для плитки "Покупки")
@@ -41,8 +41,11 @@ class TasksViewModel(
     init {
         viewModelScope.launch {
             taskRepository.tasks.collect { all ->
+                // Порядок задаёт пользователь (position). Пока не перетаскивал — все места 0,
+                // и действует прежний порядок: сработавшие сверху, потом по времени напоминания
                 val active = all.filterNot { it.done }.sortedWith(
-                    compareByDescending<Task> { it.firedAt != null }
+                    compareBy<Task> { it.position }
+                        .thenByDescending { it.firedAt != null }
                         .thenBy { it.nextFireAt ?: Long.MAX_VALUE }
                         .thenByDescending { it.createdAt }
                 )
@@ -65,6 +68,11 @@ class TasksViewModel(
         viewModelScope.launch {
             taskRepository.setDone(task.id, done)?.let(onNext)
         }
+    }
+
+    /** Пользователь перетащил задачу — сохраняем новый порядок (id сверху вниз). */
+    fun reorder(ids: List<Long>) {
+        viewModelScope.launch { taskRepository.reorder(ids) }
     }
 
     fun clearDone() {

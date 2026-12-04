@@ -1,11 +1,13 @@
 package com.takeyourbrain.app.data.db
 
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.Insert
 import androidx.room.PrimaryKey
 import androidx.room.Query
+import androidx.room.Transaction
 import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 
@@ -39,6 +41,8 @@ data class Task(
     val snoozedUntil: Long? = null,  // отложено до этого момента
     val firedAt: Long? = null,       // напоминание сработало и ждёт "Готово"
     val nextFireAt: Long? = null,    // когда прозвонит будильник (с тихими часами и "отложить")
+    // Место в списке (меньше — выше). Пользователь меняет его, перетаскивая задачу
+    @ColumnInfo(defaultValue = "0") val position: Int = 0,
 )
 
 @Dao
@@ -61,6 +65,19 @@ interface TaskDao {
 
     @Update
     suspend fun update(task: Task)
+
+    /** Самое верхнее место среди задач (новая задача встаёт выше него). */
+    @Query("SELECT COALESCE(MIN(position), 0) FROM tasks")
+    suspend fun minPosition(): Int
+
+    @Query("UPDATE tasks SET position = :position WHERE id = :id")
+    suspend fun setPosition(id: Long, position: Int)
+
+    /** Новый порядок: задачи [ids] получают места 0, 1, 2… */
+    @Transaction
+    suspend fun reorder(ids: List<Long>) {
+        ids.forEachIndexed { index, id -> setPosition(id, index) }
+    }
 
     @Query("DELETE FROM tasks WHERE id = :id")
     suspend fun delete(id: Long)

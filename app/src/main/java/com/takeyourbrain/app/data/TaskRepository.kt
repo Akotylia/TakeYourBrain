@@ -44,7 +44,9 @@ class TaskRepository(
             task.copy(occurrenceAt = occurrence?.toMillis(), snoozedUntil = null, firedAt = null),
             settingsRepository.quietHours.first(),
         )
-        val id = if (task.id == 0L) dao.insert(prepared) else prepared.id.also { dao.update(prepared) }
+        // Новая задача встаёт в самый верх списка
+        val id = if (task.id == 0L) dao.insert(prepared.copy(position = dao.minPosition() - 1))
+        else prepared.id.also { dao.update(prepared) }
         Notifications.cancelTask(context, id)
         scheduleLocked()
         id
@@ -57,6 +59,9 @@ class TaskRepository(
     }
 
     suspend fun deleteDone() = mutex.withLock { dao.deleteDone() }
+
+    /** Сохранить порядок задач, как его выстроил пользователь (id сверху вниз). */
+    suspend fun reorder(ids: List<Long>) = mutex.withLock { dao.reorder(ids) }
 
     /**
      * Отметить задачу выполненной ([done] = true) или вернуть в работу.

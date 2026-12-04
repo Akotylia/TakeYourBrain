@@ -255,8 +255,8 @@ fun RuleEditScreen(
                     Text(stringResource(R.string.rule_elements), style = MaterialTheme.typography.titleMedium)
                     viewModel.blockableElements.forEach { element ->
                         SwitchRow(
-                            title = element.title(),
-                            description = element.description(),
+                            title = element.title,
+                            description = element.description,
                             checked = element.id in draft.elements,
                             onCheckedChange = { viewModel.setElement(element.id, it) }
                         )
@@ -377,16 +377,6 @@ private fun ElementLimit(
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
-}
-
-@StringRes
-private fun BlockableElement.title(): Int = when (this) {
-    BlockableElement.YOUTUBE_SHORTS -> R.string.element_youtube_shorts
-}
-
-@StringRes
-private fun BlockableElement.description(): Int = when (this) {
-    BlockableElement.YOUTUBE_SHORTS -> R.string.element_youtube_shorts_desc
 }
 
 /** Карточка-раздел с отступами внутри. */

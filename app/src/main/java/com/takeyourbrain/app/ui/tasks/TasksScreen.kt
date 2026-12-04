@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -33,6 +34,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -50,9 +53,12 @@ import com.takeyourbrain.app.ui.common.CardGroupItem
 import com.takeyourbrain.app.ui.common.EmptyState
 import com.takeyourbrain.app.ui.common.WarningBanner
 import com.takeyourbrain.app.ui.common.clearTopBarColors
+import com.takeyourbrain.app.ui.navigation.LocalHapticsEnabled
+import sh.calvin.reorderable.ReorderableItem
+import sh.calvin.reorderable.rememberReorderableLazyListState
 import java.time.LocalDateTime
 
-/** Список задач: активные (сработавшие сверху), затем выполненные. */
+/** Список задач: активные (порядок меняется перетаскиванием после долгого нажатия), затем выполненные. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TasksScreen(
@@ -68,6 +74,22 @@ fun TasksScreen(
     LifecycleResumeEffect(Unit) {
         viewModel.refresh()
         onPauseOrDispose { }
+    }
+
+    // Порядок задач на экране: пока задачу тянут, меняем его здесь, в базу пишем, когда отпустили
+    var active by remember { mutableStateOf(state.active) }
+    LaunchedEffect(state.active) { active = state.active }
+    val listState = rememberLazyListState()
+    val haptic = LocalHapticFeedback.current
+    val haptics = LocalHapticsEnabled.current
+    val reorderState = rememberReorderableLazyListState(listState) { from, to ->
+        // Ищем по ключам: выше задач может быть плашка, а выполненные двигать нельзя
+        val fromIndex = active.indexOfFirst { it.id == from.key }
+        val toIndex = active.indexOfFirst { it.id == to.key }
+        if (fromIndex >= 0 && toIndex >= 0) {
+            active = active.toMutableList().apply { add(toIndex, removeAt(fromIndex)) }
+            if (haptics) haptic.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
+        }
     }
 
     // Отметили повторяющуюся задачу — показываем, когда следующий раз
@@ -107,6 +129,7 @@ fun TasksScreen(
             return@Scaffold
         }
         LazyColumn(
+            state = listState,
             modifier = Modifier.fillMaxSize().padding(padding),
             contentPadding = PaddingValues(bottom = 96.dp) // запас под кнопку "Новая задача"
         ) {
@@ -119,17 +142,29 @@ fun TasksScreen(
                     )
                 }
             }
-            if (state.active.isEmpty() && state.done.isEmpty()) {
+            if (active.isEmpty() && state.done.isEmpty()) {
                 item { EmptyState(stringResource(R.string.tasks_empty)) }
             }
             // Задачи — одной карточкой-группой, выполненные — второй
-            itemsIndexed(state.active, key = { _, task -> task.id }) { index, task ->
-                CardGroupItem(first = index == 0, last = index == state.active.lastIndex) {
-                    TaskRow(
-                        task = task,
-                        onCheck = { viewModel.setDone(task, true) { next -> markedNext = next } },
-                        onClick = { onOpenTask(task.id) }
-                    )
+            // Долгое нажатие поднимает задачу, её можно перетащить выше или ниже
+            itemsIndexed(active, key = { _, task -> task.id }) { index, task ->
+                ReorderableItem(reorderState, key = task.id) { isDragging ->
+                    CardGroupItem(first = index == 0, last = index == active.lastIndex, lifted = isDragging) {
+                        TaskRow(
+                            task = task,
+                            onCheck = { viewModel.setDone(task, true) { next -> markedNext = next } },
+                            onClick = { onOpenTask(task.id) },
+                            modifier = Modifier.longPressDraggableHandle(
+                                onDragStarted = {
+                                    if (haptics) haptic.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
+                                },
+                                onDragStopped = {
+                                    if (haptics) haptic.performHapticFeedback(HapticFeedbackType.GestureEnd)
+                                    viewModel.reorder(active.map { it.id })
+                                },
+                            )
+                        )
+                    }
                 }
             }
             if (state.done.isNotEmpty()) {
@@ -165,7 +200,7 @@ fun TasksScreen(
 
 /** Строка задачи: галочка, название, что с напоминанием. */
 @Composable
-private fun TaskRow(task: Task, onCheck: () -> Unit, onClick: () -> Unit) {
+private fun TaskRow(task: Task, onCheck: () -> Unit, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val fired = task.firedAt != null && !task.done
     ListItem(
         headlineContent = {
@@ -187,6 +222,6 @@ private fun TaskRow(task: Task, onCheck: () -> Unit, onClick: () -> Unit) {
         leadingContent = { Checkbox(checked = task.done, onCheckedChange = { onCheck() }) },
         // Фон даёт карточка вокруг строки
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        modifier = Modifier.clickable(onClick = onClick)
+        modifier = modifier.clickable(onClick = onClick)
     )
 }

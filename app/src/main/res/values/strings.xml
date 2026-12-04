@@ -421,6 +421,13 @@
     <string name="element_used_today">Watched today: %1$s</string>
     <string name="element_limit_toast">The Shorts limit for today is used up</string>
     <string name="summary_shorts_limit">Shorts %1$s a day</string>
+    <!-- Instagram Reels -->
+    <string name="element_instagram_reels">Block Reels</string>
+    <string name="element_instagram_reels_desc">When Reels open, Instagram goes back right away. The rest of Instagram works as usual.</string>
+    <string name="element_reels_blocked_toast">Reels are blocked</string>
+    <string name="element_reels_limit_toast">The Reels limit for today is used up</string>
+    <string name="summary_reels">Reels blocked</string>
+    <string name="summary_reels_limit">Reels %1$s a day</string>
     <string name="reminder_after_custom">In how long</string>
     <string name="reminder_unit_minutes">min</string>
     <string name="reminder_unit_hours">h</string>

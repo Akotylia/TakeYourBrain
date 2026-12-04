@@ -427,6 +427,13 @@
     <string name="element_used_today">Сегодня смотрели: %1$s</string>
     <string name="element_limit_toast">Лимит Shorts на сегодня исчерпан</string>
     <string name="summary_shorts_limit">Shorts %1$s в день</string>
+    <!-- Instagram Reels -->
+    <string name="element_instagram_reels">Блокировать Reels</string>
+    <string name="element_instagram_reels_desc">Когда открываются Reels, Instagram сразу возвращается назад. Остальной Instagram работает как обычно.</string>
+    <string name="element_reels_blocked_toast">Reels заблокированы</string>
+    <string name="element_reels_limit_toast">Лимит Reels на сегодня исчерпан</string>
+    <string name="summary_reels">Reels заблокированы</string>
+    <string name="summary_reels_limit">Reels %1$s в день</string>
     <string name="reminder_after_custom">Через сколько</string>
     <string name="reminder_unit_minutes">мин</string>
     <string name="reminder_unit_hours">ч</string>

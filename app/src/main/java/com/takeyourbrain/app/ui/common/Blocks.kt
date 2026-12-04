@@ -28,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
@@ -168,19 +169,18 @@ fun SettingsRow(
 /**
  * Один пункт карточки-группы: заголовок и строки лежат в одной скруглённой карточке.
  * У первого пункта ([first]) скруглён верх, у последнего ([last]) — низ. Для длинных списков в LazyColumn.
+ * [lifted] — пункт подняли пальцем (перетаскивают): скруглён со всех сторон и с тенью.
  */
 @Composable
-fun CardGroupItem(first: Boolean, last: Boolean, content: @Composable () -> Unit) {
-    val shape = RoundedCornerShape(
-        topStart = if (first) 24.dp else 0.dp,
-        topEnd = if (first) 24.dp else 0.dp,
-        bottomStart = if (last) 24.dp else 0.dp,
-        bottomEnd = if (last) 24.dp else 0.dp
-    )
+fun CardGroupItem(first: Boolean, last: Boolean, lifted: Boolean = false, content: @Composable () -> Unit) {
+    val top = if (first || lifted) 24.dp else 0.dp
+    val bottom = if (last || lifted) 24.dp else 0.dp
+    val shape = RoundedCornerShape(topStart = top, topEnd = top, bottomStart = bottom, bottomEnd = bottom)
     Box(
         Modifier
             .padding(horizontal = 16.dp)
             .fillMaxWidth()
+            .shadow(if (lifted) 8.dp else 0.dp, shape)
             .clip(shape)
             .background(MaterialTheme.colorScheme.surfaceContainerHighest)
     ) { content() }

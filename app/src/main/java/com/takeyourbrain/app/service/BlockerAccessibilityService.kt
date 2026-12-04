@@ -221,16 +221,16 @@ class BlockerAccessibilityService : AccessibilityService() {
                 val used = addElementTime(element.id, elapsedMs ?: 0L)
                 if (used < limit * 60_000L) continue // лимит ещё не исчерпан — смотреть можно
             }
-            closeElement(pkg, limitReached = limit != null)
+            closeElement(pkg, element, limitReached = limit != null)
             return
         }
     }
 
     /** Закрыть часть приложения: "Назад" и короткое сообщение. Следующую проверку чуть откладываем. */
-    private fun closeElement(pkg: String, limitReached: Boolean) {
+    private fun closeElement(pkg: String, element: BlockableElement, limitReached: Boolean) {
         elementCooldownUntil = SystemClock.elapsedRealtime() + ELEMENT_COOLDOWN_MS
         performGlobalAction(GLOBAL_ACTION_BACK)
-        val text = if (limitReached) R.string.element_limit_toast else R.string.element_blocked_toast
+        val text = if (limitReached) element.limitToast else element.blockedToast
         Toast.makeText(this, Notifications.localized(this).getString(text), Toast.LENGTH_SHORT).show()
         scope.launch { container.blockLogRepository.logElement(pkg) }
     }

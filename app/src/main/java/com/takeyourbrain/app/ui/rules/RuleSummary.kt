@@ -42,10 +42,10 @@ fun ruleSummary(rule: AppRule): String {
             ScheduleMode.BLOCK_DURING -> add(stringResource(R.string.summary_block_during))
             ScheduleMode.NONE -> Unit
         }
-        val shorts = BlockableElement.YOUTUBE_SHORTS.id
-        if (shorts in rule.elementLimits) {
-            val limit = rule.elementLimits[shorts]
-            add(if (limit == null) stringResource(R.string.summary_shorts) else stringResource(R.string.summary_shorts_limit, minutes(limit)))
+        // Заблокированные части приложения (Shorts, Reels)
+        BlockableElement.entries.filter { it.id in rule.elementLimits }.forEach { element ->
+            val limit = rule.elementLimits[element.id]
+            add(if (limit == null) stringResource(element.summary) else stringResource(element.summaryLimit, minutes(limit)))
         }
     }
     return parts.joinToString(stringResource(R.string.list_separator))

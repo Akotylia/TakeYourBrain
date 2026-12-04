@@ -5,11 +5,11 @@
 Приложение для Android, которое помогает меньше отвлекаться на телефон. Вы сами решаете, сколько времени давать каждому приложению.
 
 - **Правила:** лимит на день (отдельно на будни и выходные), расписание или полная блокировка.
-- **Части приложений:** можно закрыть только Shorts в YouTube, а остальное оставить.
+- **Части приложений:** можно закрыть только Shorts в YouTube или Reels в Instagram, а остальное оставить.
 - **Фокус:** выбранные приложения заблокированы на нужное время.
 - **Банк времени:** неиспользованные минуты лимита копятся, их можно потратить в выходные.
 - **Огонёк:** сколько дней подряд вы не превышаете лимиты. Есть виджет.
-- **Дела:** задачи с напоминаниями и списки покупок.
+- **Дела:** задачи с напоминаниями (порядок меняется перетаскиванием) и списки покупок.
 - **Статистика:** время за день и за 7 дней.
 - **PIN-код:** правила нельзя поменять в момент слабости.
 
@@ -46,11 +46,11 @@ takeyourbrain067@gmail.com
 An Android app that helps you get less distracted by your phone. You decide how much time each app gets.
 
 - **Rules:** a daily limit (separate for weekdays and weekends), a schedule or a full block.
-- **Parts of apps:** block only Shorts in YouTube and keep the rest.
+- **Parts of apps:** block only Shorts in YouTube or Reels in Instagram and keep the rest.
 - **Focus:** chosen apps stay blocked for the time you pick.
 - **Time bank:** unused limit minutes are saved up, and you can spend them on weekends.
 - **Flame streak:** how many days in a row you stay within your limits. There is a widget.
-- **To-do:** tasks with reminders and shopping lists.
+- **To-do:** tasks with reminders (drag to reorder) and shopping lists.
 - **Statistics:** time for the day and for 7 days.
 - **PIN:** rules cannot be changed in a weak moment.
 
