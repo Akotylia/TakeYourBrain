@@ -219,10 +219,10 @@
     <string name="rule_bank_balance">В банке: %1$s</string>
     <string name="rule_bank_hint">Неиспользованные минуты лимита каждый день копятся в банк. Потратить их можно на экране блокировки в дни трат (Настройки → Банк времени).</string>
     <!-- Чёрно-белый экран вместо блокировки по лимиту -->
-    <string name="rule_grayscale">Чёрно-белый экран вместо блокировки</string>
-    <string name="rule_grayscale_desc">Когда лимит исчерпан, приложение не закроется, но экран станет чёрно-белым, пока оно открыто.</string>
-    <string name="rule_grayscale_note">Экрана блокировки по лимиту здесь нет, поэтому пропуски и банк не нужны: минуты в банк не копятся. Превышение лимита всё равно прерывает серию-огонёк.</string>
-    <string name="rule_grayscale_no_permission">Разрешение не выдано — пока лимит блокирует приложение как обычно.</string>
+    <string name="rule_grayscale">Ч/б режим</string>
+    <string name="rule_grayscale_desc">Когда время вышло — экран чёрно-белый, а не блокировка. Действует на дневной лимит и расписание.</string>
+    <string name="rule_grayscale_note">Экрана блокировки по лимиту и расписанию здесь нет, поэтому пропуски и банк не нужны: минуты в банк не копятся. Превышение лимита всё равно прерывает серию-огонёк. Полная блокировка блокирует как обычно.</string>
+    <string name="rule_grayscale_no_permission">Разрешение не выдано — пока лимит и расписание блокируют приложение как обычно.</string>
     <string name="grayscale_permission_title">Нужно одно разрешение</string>
     <string name="grayscale_permission_text">Обычным приложениям Android не разрешает менять цвета экрана. Разрешение выдаётся один раз с компьютера: подключите телефон по USB с включённой отладкой по USB и выполните команду:</string>
     <string name="grayscale_copy">Скопировать команду</string>
@@ -230,7 +230,10 @@
     <string name="grayscale_check">Проверить</string>
     <string name="grayscale_not_yet">Разрешение пока не выдано.</string>
     <string name="warning_limit_gray_text">Потом экран в нём станет чёрно-белым до полуночи.</string>
-    <string name="summary_grayscale">Ч/б после лимита</string>
+    <string name="summary_grayscale">Ч/б режим</string>
+    <string name="rule_grayscale_no_target">Включите дневной лимит или расписание — без них режиму не на что действовать.</string>
+    <string name="warning_allowed_gray_text">Потом экран в нём станет чёрно-белым.</string>
+    <string name="warning_blocked_gray_text">Скоро по расписанию экран в нём станет чёрно-белым.</string>
     <string name="error_limit_split_empty">Укажите лимит хотя бы для будней или для выходных.</string>
     <string name="summary_full_block_until">Полная блокировка до %1$s</string>
     <string name="summary_limit_split">Лимит %1$s, вых. %2$s</string>

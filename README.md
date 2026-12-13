@@ -5,7 +5,7 @@
 Приложение для Android, которое помогает меньше отвлекаться на телефон. Вы сами решаете, сколько времени давать каждому приложению.
 
 - **Правила:** лимит на день (отдельно на будни и выходные), расписание или полная блокировка.
-- **Чёрно-белый экран:** вместо блокировки по лимиту экран становится чёрно-белым, а приложение остаётся открытым.
+- **Ч/б режим:** вместо блокировки по лимиту или расписанию экран становится чёрно-белым, а приложение остаётся открытым.
   Нужно одно разрешение, его выдают с компьютера:
   `adb shell pm grant com.takeyourbrain.app android.permission.WRITE_SECURE_SETTINGS`.
 - **Части приложений:** можно закрыть только Shorts в YouTube (и в YouTube Morphe) или Reels в Instagram, а остальное оставить.
@@ -49,7 +49,7 @@ takeyourbrain067@gmail.com
 An Android app that helps you get less distracted by your phone. You decide how much time each app gets.
 
 - **Rules:** a daily limit (separate for weekdays and weekends), a schedule or a full block.
-- **Grayscale screen:** instead of blocking when the limit is used up, the screen turns black and white and the app stays open.
+- **Grayscale mode:** instead of blocking by the limit or the schedule, the screen turns black and white and the app stays open.
   It needs one permission, granted from a computer:
   `adb shell pm grant com.takeyourbrain.app android.permission.WRITE_SECURE_SETTINGS`.
 - **Parts of apps:** block only Shorts in YouTube (and YouTube Morphe) or Reels in Instagram and keep the rest.

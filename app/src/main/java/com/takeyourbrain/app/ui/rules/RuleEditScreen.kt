@@ -174,7 +174,16 @@ fun RuleEditScreen(
                 }
             }
 
-            // 2. Дневной лимит
+            // 2. "Ч/б режим": лимит и расписание обесцвечивают экран вместо блокировки
+            SectionCard {
+                GrayscaleOption(
+                    checked = draft.grayscale,
+                    hasTarget = draft.limitEnabled || draft.scheduleMode != ScheduleMode.NONE,
+                    onCheckedChange = viewModel::setGrayscale
+                )
+            }
+
+            // 3. Дневной лимит
             SectionCard {
                 SwitchRow(
                     title = R.string.rule_limit,
@@ -212,7 +221,6 @@ fun RuleEditScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    GrayscaleOption(checked = draft.grayscale, onCheckedChange = viewModel::setGrayscale)
                     if (!draft.grayscale) {
                         Text(
                             text = stringResource(R.string.rule_bank_balance, formatMinutes(viewModel.bankBalance)),
@@ -224,7 +232,7 @@ fun RuleEditScreen(
                 }
             }
 
-            // 3. Расписание
+            // 4. Расписание
             SectionCard {
                 Text(stringResource(R.string.rule_schedule), style = MaterialTheme.typography.titleMedium)
                 Column(Modifier.selectableGroup()) {
@@ -257,7 +265,7 @@ fun RuleEditScreen(
                 }
             }
 
-            // 4. Части приложения (например, YouTube Shorts) — только там, где это умеем
+            // 5. Части приложения (например, YouTube Shorts) — только там, где это умеем
             if (viewModel.blockableElements.isNotEmpty()) {
                 SectionCard {
                     Text(stringResource(R.string.rule_elements), style = MaterialTheme.typography.titleMedium)
@@ -355,11 +363,11 @@ fun RuleEditScreen(
 }
 
 /**
- * "Чёрно-белый экран вместо блокировки". Без разрешения WRITE_SECURE_SETTINGS включить нельзя:
- * показываем окно с командой, которую нужно один раз выполнить на компьютере.
+ * "Ч/б режим". Без разрешения WRITE_SECURE_SETTINGS включить нельзя: показываем окно с командой,
+ * которую нужно один раз выполнить на компьютере. [hasTarget] — включены лимит или расписание (без них режиму не на что действовать).
  */
 @Composable
-private fun GrayscaleOption(checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+private fun GrayscaleOption(checked: Boolean, hasTarget: Boolean, onCheckedChange: (Boolean) -> Unit) {
     val context = LocalContext.current
     var allowed by remember { mutableStateOf(Grayscale.isAllowed(context)) }
     var showHelp by remember { mutableStateOf(false) }
@@ -380,6 +388,7 @@ private fun GrayscaleOption(checked: Boolean, onCheckedChange: (Boolean) -> Unit
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.error
         )
+        checked && !hasTarget -> NoteText(R.string.rule_grayscale_no_target)
         checked -> NoteText(R.string.rule_grayscale_note)
     }
     if (showHelp) {

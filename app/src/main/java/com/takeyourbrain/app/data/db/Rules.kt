@@ -36,8 +36,11 @@ data class AppRule(
      * "youtube_shorts:15" — после 15 минут в день (id из BlockableElement).
      */
     @ColumnInfo(defaultValue = "") val blockedElements: String = "",
-    /** Когда лимит исчерпан — не блокировать, а сделать экран чёрно-белым (пока открыто это приложение). */
-    @ColumnInfo(defaultValue = "0") val grayscaleOnLimit: Boolean = false,
+    /**
+     * "Ч/б режим": лимит и расписание не блокируют, а делают экран чёрно-белым (пока открыто это приложение).
+     * Колонка называется по-старому: в 1.3 режим действовал только на лимит.
+     */
+    @ColumnInfo(name = "grayscaleOnLimit", defaultValue = "0") val grayscaleMode: Boolean = false,
 ) {
     /** Заблокированные части приложения: id → лимит в минутах в день (null — заблокированы всегда). */
     val elementLimits: Map<String, Int?>

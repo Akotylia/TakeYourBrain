@@ -21,7 +21,7 @@ import androidx.sqlite.execSQL
  * Версия 7: итоги дней для серии-"огонька" (day_results).
  * Версия 8: блокировка частей приложения (app_rules.blockedElements, например YouTube Shorts).
  * Версия 9: порядок задач, который задаёт пользователь (tasks.position).
- * Версия 10: чёрно-белый экран вместо блокировки по лимиту (app_rules.grayscaleOnLimit).
+ * Версия 10: "Ч/б режим" — чёрно-белый экран вместо блокировки (app_rules.grayscaleOnLimit).
  */
 @Database(
     entities = [

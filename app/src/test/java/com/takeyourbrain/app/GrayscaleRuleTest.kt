@@ -15,7 +15,7 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneOffset
 
-/** Чёрно-белый экран вместо блокировки: только когда нарушен один лимит. */
+/** "Ч/б режим": лимит и расписание обесцвечивают экран, полная блокировка блокирует. */
 class GrayscaleRuleTest {
 
     private val zone = ZoneOffset.UTC
@@ -23,7 +23,7 @@ class GrayscaleRuleTest {
     private val hour = 60 * 60_000L
 
     private fun rule(gray: Boolean, mode: ScheduleMode = ScheduleMode.NONE, fullBlock: Boolean = false) = RuleWithIntervals(
-        AppRule("pkg", fullBlock, 30, 30, mode, grayscaleOnLimit = gray),
+        AppRule("pkg", fullBlock, 30, 30, mode, grayscaleMode = gray),
         if (mode == ScheduleMode.NONE) emptyList() else listOf(
             // 10:00–14:00 каждый день
             ScheduleInterval(packageName = "pkg", startMinute = 600, endMinute = 840, daysMask = daysToMask(DayOfWeek.entries.toSet()))
@@ -49,9 +49,15 @@ class GrayscaleRuleTest {
     }
 
     @Test
-    fun scheduleStillBlocks() {
-        // Внутри "заблокировано" расписание блокирует, даже если выбран ч/б по лимиту
-        assertFalse(grayOnly(rule(gray = true, mode = ScheduleMode.BLOCK_DURING), hour))
+    fun scheduleAlsoTurnsGray() {
+        // Внутри "заблокировано" (10:00–14:00) — тоже ч/б, и вместе с лимитом, и без него
+        assertTrue(grayOnly(rule(gray = true, mode = ScheduleMode.BLOCK_DURING), hour))
+        assertTrue(grayOnly(rule(gray = true, mode = ScheduleMode.BLOCK_DURING), 0L))
+    }
+
+    @Test
+    fun withoutOptionScheduleBlocks() {
+        assertFalse(grayOnly(rule(gray = false, mode = ScheduleMode.BLOCK_DURING), 0L))
     }
 
     @Test

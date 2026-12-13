@@ -52,7 +52,7 @@ import java.time.ZoneId
  * Узнаёт, какое приложение открыто (событие TYPE_WINDOW_STATE_CHANGED), и пока оно на экране,
  * раз в секунду проверяет его правило: присылает предупреждение незадолго до блокировки,
  * а если правило нарушено — уводит на домашний экран и показывает экран блокировки.
- * Если в правиле выбран чёрно-белый экран, то по исчерпании лимита приложение не закрывается,
+ * Если в правиле включён "Ч/б режим", то по лимиту и расписанию приложение не закрывается,
  * а экран становится чёрно-белым, пока это приложение открыто ([Grayscale]).
  * Когда экран выключен, проверка не идёт совсем (экономим батарею).
  */
@@ -359,14 +359,14 @@ class BlockerAccessibilityService : AccessibilityService() {
                     container.bankRepository.endSession(pkg)
                 }
 
-                // Нарушен только лимит, а в правиле выбран чёрно-белый экран: не закрываем, а обесцвечиваем.
+                // "Ч/б режим": лимит или расписание не закрывают приложение, а обесцвечивают экран.
                 // Нет разрешения — блокируем как обычно, чтобы правило всё равно работало
                 if (RuleEvaluator.isGrayscaleOnly(rule, decisions) && Grayscale.isAllowed(this@BlockerAccessibilityService)) {
                     if (onScreen) setGray(true)
                     delay(1_000)
                     continue
                 }
-                setGray(false) // например, наступила полночь и лимит обнулился
+                setGray(false) // например, наступила полночь или кончился период расписания
 
                 if (decision != null && onScreen) {
                     // Блокируем в отдельной задаче: переход на домашний экран отменит эту проверку,
@@ -376,7 +376,7 @@ class BlockerAccessibilityService : AccessibilityService() {
                 }
                 if (onScreen) {
                     val warnings = RuleEvaluator.upcomingWarnings(rule, usageMs, now, warningMinutes * 60_000L)
-                    val gray = rule.rule.grayscaleOnLimit && Grayscale.isAllowed(this@BlockerAccessibilityService)
+                    val gray = rule.rule.grayscaleMode && Grayscale.isAllowed(this@BlockerAccessibilityService)
                     warnings.forEach { showWarningOnce(pkg, it, day, gray) }
                 }
                 delay(1_000)
@@ -420,7 +420,7 @@ class BlockerAccessibilityService : AccessibilityService() {
 
     /**
      * Показать предупреждение, если такое ещё не показывали.
-     * [gray] — по лимиту экран станет чёрно-белым, а не заблокируется.
+     * [gray] — экран станет чёрно-белым, а не заблокируется ("Ч/б режим").
      */
     private suspend fun showWarningOnce(pkg: String, warning: BlockWarning, today: LocalDate, gray: Boolean) {
         val key = when (warning) {
@@ -441,10 +441,10 @@ class BlockerAccessibilityService : AccessibilityService() {
             }
             is BlockWarning.AllowedPeriodEnds ->
                 strings.getString(R.string.warning_allowed_title, label, formatTimeOfDay(this, warning.at)) to
-                    strings.getString(R.string.warning_allowed_text)
+                    strings.getString(if (gray) R.string.warning_allowed_gray_text else R.string.warning_allowed_text)
             is BlockWarning.BlockedPeriodStarts ->
                 strings.getString(R.string.warning_blocked_title, label, formatTimeOfDay(this, warning.at)) to
-                    strings.getString(R.string.warning_blocked_text)
+                    strings.getString(if (gray) R.string.warning_blocked_gray_text else R.string.warning_blocked_text)
         }
         Notifications.showWarning(this, key.hashCode(), title, text)
     }
