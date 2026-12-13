@@ -226,6 +226,19 @@
     <string name="rule_limit_split">Different limit on weekdays and weekends</string>
     <string name="rule_bank_balance">In the bank: %1$s</string>
     <string name="rule_bank_hint">Unused limit minutes go to the bank every day. You can spend them on the block screen on spending days (Settings → Time bank).</string>
+    <!-- Чёрно-белый экран вместо блокировки по лимиту -->
+    <string name="rule_grayscale">Grayscale instead of blocking</string>
+    <string name="rule_grayscale_desc">When the limit is used up, the app stays open, but the screen turns black and white while it is open.</string>
+    <string name="rule_grayscale_note">There is no block screen for the limit here, so passes and the time bank are not used and no minutes go to the bank. Going over the limit still breaks the streak.</string>
+    <string name="rule_grayscale_no_permission">Permission not granted: for now the limit blocks the app as usual.</string>
+    <string name="grayscale_permission_title">One permission is needed</string>
+    <string name="grayscale_permission_text">Android does not let ordinary apps change screen colors. The permission is granted once from a computer: connect the phone by USB with USB debugging on and run this command:</string>
+    <string name="grayscale_copy">Copy command</string>
+    <string name="grayscale_permission_after">The permission stays after updates. If the screen ever stays gray, turn it off in phone Settings → Accessibility → Color correction.</string>
+    <string name="grayscale_check">Check</string>
+    <string name="grayscale_not_yet">The permission has not been granted yet.</string>
+    <string name="warning_limit_gray_text">Then the screen will turn black and white in it until midnight.</string>
+    <string name="summary_grayscale">Grayscale after limit</string>
     <string name="error_limit_split_empty">Set a limit for weekdays or for the weekend.</string>
     <string name="summary_full_block_until">Full block until %1$s</string>
     <string name="summary_limit_split">Limit %1$s, weekend %2$s</string>

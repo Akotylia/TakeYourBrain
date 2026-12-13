@@ -45,5 +45,8 @@ class BlockableElementTest {
         assertEquals(listOf(BlockableElement.YOUTUBE_SHORTS), BlockableElement.forPackage("com.google.android.youtube"))
         assertTrue(BlockableElement.forPackage("com.zhiliaoapp.musically").isEmpty())
         assertEquals(BlockableElement.YOUTUBE_SHORTS, BlockableElement.byId("youtube_shorts"))
+        // YouTube Morphe — свой пакет, те же id с другой приставкой
+        val morphe = BlockableElement.forPackage("app.morphe.android.youtube").single()
+        assertTrue(morphe.viewIds.all { it.startsWith("app.morphe.android.youtube:id/") })
     }
 }

@@ -37,6 +37,7 @@ fun ruleSummary(rule: AppRule): String {
             weekday != null -> add(stringResource(R.string.summary_limit_weekdays, minutes(weekday)))
             weekend != null -> add(stringResource(R.string.summary_limit_weekend, minutes(weekend)))
         }
+        if (rule.grayscaleOnLimit && (weekday != null || weekend != null)) add(stringResource(R.string.summary_grayscale))
         when (rule.scheduleMode) {
             ScheduleMode.ALLOW_ONLY -> add(stringResource(R.string.summary_allow_only))
             ScheduleMode.BLOCK_DURING -> add(stringResource(R.string.summary_block_during))

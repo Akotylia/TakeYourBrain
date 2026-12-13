@@ -12,6 +12,11 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Точные будильники для напоминаний (пользователь разрешает сам; без него — неточные) -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <!-- Чёрно-белый экран вместо блокировки (системная коррекция цвета). Обычным приложениям не дают:
+         пользователь выдаёт сам с компьютера (adb shell pm grant ...). Без него лимит блокирует как обычно -->
+    <uses-permission
+        android:name="android.permission.WRITE_SECURE_SETTINGS"
+        tools:ignore="ProtectedPermissions" />
 
     <!-- Какие чужие приложения нам видны: только те, что можно запустить с экрана -->
     <queries>

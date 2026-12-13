@@ -1,5 +1,7 @@
 package com.takeyourbrain.app.ui.rules
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import androidx.annotation.StringRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
@@ -64,13 +66,16 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.takeyourbrain.app.R
 import com.takeyourbrain.app.data.RulesRepository
 import com.takeyourbrain.app.data.db.ScheduleMode
 import com.takeyourbrain.app.domain.BlockableElement
+import com.takeyourbrain.app.service.Grayscale
 import com.takeyourbrain.app.ui.common.AppAlertDialog
 import com.takeyourbrain.app.ui.common.ArrowLoader
 import com.takeyourbrain.app.ui.common.ArrowRing
@@ -207,12 +212,15 @@ fun RuleEditScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Text(
-                        text = stringResource(R.string.rule_bank_balance, formatMinutes(viewModel.bankBalance)),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    NoteText(R.string.rule_bank_hint)
+                    GrayscaleOption(checked = draft.grayscale, onCheckedChange = viewModel::setGrayscale)
+                    if (!draft.grayscale) {
+                        Text(
+                            text = stringResource(R.string.rule_bank_balance, formatMinutes(viewModel.bankBalance)),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        NoteText(R.string.rule_bank_hint)
+                    }
                 }
             }
 
@@ -344,6 +352,98 @@ fun RuleEditScreen(
             }
         )
     }
+}
+
+/**
+ * "Чёрно-белый экран вместо блокировки". Без разрешения WRITE_SECURE_SETTINGS включить нельзя:
+ * показываем окно с командой, которую нужно один раз выполнить на компьютере.
+ */
+@Composable
+private fun GrayscaleOption(checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    val context = LocalContext.current
+    var allowed by remember { mutableStateOf(Grayscale.isAllowed(context)) }
+    var showHelp by remember { mutableStateOf(false) }
+    // Разрешение выдают с компьютера — проверяем заново, когда возвращаемся на экран
+    LifecycleResumeEffect(Unit) {
+        allowed = Grayscale.isAllowed(context)
+        onPauseOrDispose { }
+    }
+    SwitchRow(
+        title = R.string.rule_grayscale,
+        description = R.string.rule_grayscale_desc,
+        checked = checked,
+        onCheckedChange = { on -> if (on && !allowed) showHelp = true else onCheckedChange(on) }
+    )
+    when {
+        checked && !allowed -> Text(
+            text = stringResource(R.string.rule_grayscale_no_permission),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.error
+        )
+        checked -> NoteText(R.string.rule_grayscale_note)
+    }
+    if (showHelp) {
+        GrayscalePermissionDialog(
+            onGranted = {
+                allowed = true
+                showHelp = false
+                onCheckedChange(true)
+            },
+            onDismiss = { showHelp = false }
+        )
+    }
+}
+
+/** Как выдать разрешение: команда для компьютера, "Скопировать" и "Проверить". */
+@Composable
+private fun GrayscalePermissionDialog(onGranted: () -> Unit, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    var notYet by remember { mutableStateOf(false) }
+    AppAlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { Icon(painterResource(R.drawable.ic_theme), contentDescription = null) },
+        title = { Text(stringResource(R.string.grayscale_permission_title)) },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(stringResource(R.string.grayscale_permission_text))
+                Card(shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        text = Grayscale.GRANT_COMMAND,
+                        fontFamily = FontFamily.Monospace,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(12.dp)
+                    )
+                }
+                TextButton(
+                    onClick = {
+                        // Android 13+ сам показывает, что текст скопирован
+                        val clipboard = context.getSystemService(ClipboardManager::class.java)
+                        clipboard.setPrimaryClip(ClipData.newPlainText("adb", Grayscale.GRANT_COMMAND))
+                    },
+                    modifier = Modifier.align(Alignment.End)
+                ) { Text(stringResource(R.string.grayscale_copy)) }
+                Text(stringResource(R.string.grayscale_permission_after), style = MaterialTheme.typography.bodySmall)
+                if (notYet) {
+                    Text(
+                        text = stringResource(R.string.grayscale_not_yet),
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { if (Grayscale.isAllowed(context)) onGranted() else notYet = true }) {
+                Text(stringResource(R.string.grayscale_check))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.dialog_cancel)) }
+        }
+    )
 }
 
 /** "Всегда" или "После лимита": таблетки, а для лимита — тот же выбор минут, что и у дневного лимита. */

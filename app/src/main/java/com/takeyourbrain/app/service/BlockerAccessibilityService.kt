@@ -52,6 +52,8 @@ import java.time.ZoneId
  * Узнаёт, какое приложение открыто (событие TYPE_WINDOW_STATE_CHANGED), и пока оно на экране,
  * раз в секунду проверяет его правило: присылает предупреждение незадолго до блокировки,
  * а если правило нарушено — уводит на домашний экран и показывает экран блокировки.
+ * Если в правиле выбран чёрно-белый экран, то по исчерпании лимита приложение не закрывается,
+ * а экран становится чёрно-белым, пока это приложение открыто ([Grayscale]).
  * Когда экран выключен, проверка не идёт совсем (экономим батарею).
  */
 class BlockerAccessibilityService : AccessibilityService() {
@@ -80,6 +82,7 @@ class BlockerAccessibilityService : AccessibilityService() {
     private var lastElementSave = 0L
 
     private var currentPackage: String? = null // приложение, которое сейчас на экране
+    private var grayOn = false                  // экран сейчас чёрно-белый (включили мы)
     private var monitorJob: Job? = null         // ежесекундная проверка текущего приложения
     private var launcherPackage: String? = null // домашний экран (лаунчер)
 
@@ -98,6 +101,7 @@ class BlockerAccessibilityService : AccessibilityService() {
             when (intent.action) {
                 Intent.ACTION_SCREEN_OFF -> {
                     monitorJob?.cancel()
+                    setGray(false) // экран блокировки телефона — в цвете; включился — проверка вернёт ч/б
                     leaveApp(currentPackage)
                 }
                 Intent.ACTION_SCREEN_ON -> currentPackage?.let {
@@ -110,6 +114,8 @@ class BlockerAccessibilityService : AccessibilityService() {
 
     override fun onServiceConnected() {
         container = (application as TakeYourBrainApp).container
+        // Прошлый запуск службы мог оставить экран чёрно-белым — возвращаем цвета, проверка включит снова, если нужно
+        Grayscale.turnOff(this)
         // Служба могла (пере)подключиться посреди работы приложения (обновление, другая служба
         // спец. возможностей): сразу узнаём, что сейчас на экране, а не ждём переключения приложений
         currentPackage = rootInActiveWindow?.packageName?.toString()
@@ -177,6 +183,7 @@ class BlockerAccessibilityService : AccessibilityService() {
         if (pkg != launcherPackage && !isActivity(pkg, cls)) return
 
         if (dumpEnabled) Log.d(NodeDump.TAG, "открыто приложение: $pkg ($cls)")
+        setGray(false) // ушли из приложения — цвета возвращаются
         leaveApp(currentPackage)
         returnToApp(pkg)
         currentPackage = pkg
@@ -190,6 +197,8 @@ class BlockerAccessibilityService : AccessibilityService() {
     }
 
     override fun onDestroy() {
+        // Службу выключили или приложение обновляется — экран не должен остаться серым
+        Grayscale.turnOff(this)
         unregisterReceiver(screenReceiver)
         scope.cancel()
         super.onDestroy()
@@ -284,6 +293,7 @@ class BlockerAccessibilityService : AccessibilityService() {
     /** Начать ежесекундную проверку приложения [pkg] (если для него есть правило или идёт фокус). */
     private fun startMonitoring(pkg: String) {
         monitorJob?.cancel()
+        setGray(false) // правило могли удалить или поменять — новая проверка включит ч/б снова, если нужно
         if (pkg !in rules && !isInFocus(pkg)) return      // проверять нечего
         if (ProtectedApps.isProtected(this, pkg)) return  // себя, звонилку, настройки и т.п. не блокируем никогда
         if (!powerManager.isInteractive) return         // экран выключен — проверим, когда включится
@@ -349,6 +359,15 @@ class BlockerAccessibilityService : AccessibilityService() {
                     container.bankRepository.endSession(pkg)
                 }
 
+                // Нарушен только лимит, а в правиле выбран чёрно-белый экран: не закрываем, а обесцвечиваем.
+                // Нет разрешения — блокируем как обычно, чтобы правило всё равно работало
+                if (RuleEvaluator.isGrayscaleOnly(rule, decisions) && Grayscale.isAllowed(this@BlockerAccessibilityService)) {
+                    if (onScreen) setGray(true)
+                    delay(1_000)
+                    continue
+                }
+                setGray(false) // например, наступила полночь и лимит обнулился
+
                 if (decision != null && onScreen) {
                     // Блокируем в отдельной задаче: переход на домашний экран отменит эту проверку,
                     // а показ экрана блокировки отменяться не должен
@@ -357,7 +376,8 @@ class BlockerAccessibilityService : AccessibilityService() {
                 }
                 if (onScreen) {
                     val warnings = RuleEvaluator.upcomingWarnings(rule, usageMs, now, warningMinutes * 60_000L)
-                    warnings.forEach { showWarningOnce(pkg, it, day) }
+                    val gray = rule.rule.grayscaleOnLimit && Grayscale.isAllowed(this@BlockerAccessibilityService)
+                    warnings.forEach { showWarningOnce(pkg, it, day, gray) }
                 }
                 delay(1_000)
             }
@@ -398,8 +418,11 @@ class BlockerAccessibilityService : AccessibilityService() {
         return all.any { it.packageName == pkg && now >= it.startedAt && now < it.endsAt }
     }
 
-    /** Показать предупреждение, если такое ещё не показывали. */
-    private suspend fun showWarningOnce(pkg: String, warning: BlockWarning, today: LocalDate) {
+    /**
+     * Показать предупреждение, если такое ещё не показывали.
+     * [gray] — по лимиту экран станет чёрно-белым, а не заблокируется.
+     */
+    private suspend fun showWarningOnce(pkg: String, warning: BlockWarning, today: LocalDate, gray: Boolean) {
         val key = when (warning) {
             is BlockWarning.LimitEndsSoon -> "limit:$pkg:$today"
             is BlockWarning.AllowedPeriodEnds -> "allow:$pkg:${warning.at}"
@@ -414,7 +437,7 @@ class BlockerAccessibilityService : AccessibilityService() {
                 // Округляем вверх: 2 мин 10 с — это "осталось 3 мин"
                 val minutesLeft = (warning.remainingMs + 59_999) / 60_000
                 strings.getString(R.string.warning_limit_title, label, formatDuration(strings, minutesLeft * 60_000)) to
-                    strings.getString(R.string.warning_limit_text)
+                    strings.getString(if (gray) R.string.warning_limit_gray_text else R.string.warning_limit_text)
             }
             is BlockWarning.AllowedPeriodEnds ->
                 strings.getString(R.string.warning_allowed_title, label, formatTimeOfDay(this, warning.at)) to
@@ -426,8 +449,20 @@ class BlockerAccessibilityService : AccessibilityService() {
         Notifications.showWarning(this, key.hashCode(), title, text)
     }
 
+    /** Сделать экран чёрно-белым или вернуть цвета (если уже так — ничего не делаем). */
+    private fun setGray(on: Boolean) {
+        if (on == grayOn) return
+        if (on) {
+            grayOn = Grayscale.turnOn(this)
+        } else {
+            Grayscale.turnOff(this)
+            grayOn = false
+        }
+    }
+
     /** Увести с заблокированного приложения и показать экран блокировки. */
     private suspend fun block(pkg: String, decision: BlockDecision, bankMultiplier: Int?) {
+        setGray(false)
         Log.i(TAG, "Блокировка $pkg: ${decision.reason}")
         currentPackage = null // при следующем открытии приложение проверится заново
         performGlobalAction(GLOBAL_ACTION_HOME)

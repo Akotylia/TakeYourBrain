@@ -61,6 +61,13 @@ object RuleEvaluator {
         zone: ZoneId = ZoneId.systemDefault(),
     ): BlockDecision? = pick(evaluateAll(rule, usageTodayMs, now, zone))
 
+    /**
+     * Нарушен только лимит, а в правиле выбран чёрно-белый экран вместо блокировки:
+     * приложение не закрываем, только обесцвечиваем экран.
+     */
+    fun isGrayscaleOnly(rule: RuleWithIntervals, decisions: List<BlockDecision>): Boolean =
+        rule.rule.grayscaleOnLimit && decisions.isNotEmpty() && decisions.all { it.reason is BlockReason.LimitReached }
+
     /** Из всех нарушенных условий выбрать то, что показать на экране блокировки. */
     fun pick(decisions: List<BlockDecision>): BlockDecision? {
         // Полная блокировка главнее всего: пока она действует, остальные причины не важны
@@ -161,10 +168,11 @@ object RuleEvaluator {
     /**
      * Сколько минут приложение могло "сэкономить" в день [date] для банка: лимит этого дня,
      * но не больше времени, которое оставляет расписание. null — в этот день банк не копится
-     * (нет лимита или включена полная блокировка).
+     * (нет лимита, включена полная блокировка или чёрно-белый экран вместо блокировки — экрана
+     * блокировки по лимиту нет, тратить банк негде).
      */
     fun earnableMinutes(rule: RuleWithIntervals?, date: LocalDate): Int? {
-        if (rule == null || rule.rule.fullBlock) return null
+        if (rule == null || rule.rule.fullBlock || rule.rule.grayscaleOnLimit) return null
         val limit = rule.rule.limitOn(date) ?: return null
         return minOf(limit, freeMinutes(rule, date))
     }

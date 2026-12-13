@@ -25,12 +25,21 @@ enum class BlockableElement(
     YOUTUBE_SHORTS(
         id = "youtube_shorts",
         packageName = "com.google.android.youtube",
-        viewIds = listOf(
-            "com.google.android.youtube:id/reel_recycler",
-            "com.google.android.youtube:id/reel_player_page_container",
-            "com.google.android.youtube:id/reel_watch_player",
-            "com.google.android.youtube:id/shorts_player_container",
-        ),
+        viewIds = shortsIds("com.google.android.youtube"),
+        title = R.string.element_youtube_shorts,
+        description = R.string.element_youtube_shorts_desc,
+        blockedToast = R.string.element_blocked_toast,
+        limitToast = R.string.element_limit_toast,
+        summary = R.string.summary_shorts,
+        summaryLimit = R.string.summary_shorts_limit,
+    ),
+
+    // YouTube, пропатченный Morphe (свой пакет, внутри тот же YouTube): id те же, другая приставка.
+    // Отдельный id элемента — свой лимит на Shorts
+    MORPHE_SHORTS(
+        id = "morphe_shorts",
+        packageName = "app.morphe.android.youtube",
+        viewIds = shortsIds("app.morphe.android.youtube"),
         title = R.string.element_youtube_shorts,
         description = R.string.element_youtube_shorts_desc,
         blockedToast = R.string.element_blocked_toast,
@@ -64,3 +73,7 @@ enum class BlockableElement(
         fun byId(id: String): BlockableElement? = entries.firstOrNull { it.id == id }
     }
 }
+
+/** Плеер Shorts в YouTube (проверено в YouTube 21.42 и в YouTube Morphe): [pkg] — приставка id. */
+private fun shortsIds(pkg: String) = listOf("reel_recycler", "reel_player_page_container", "reel_watch_player", "shorts_player_container")
+    .map { "$pkg:id/$it" }

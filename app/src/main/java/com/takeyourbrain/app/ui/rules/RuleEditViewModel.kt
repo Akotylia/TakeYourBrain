@@ -58,6 +58,7 @@ data class RuleDraft(
     val limitMinutesText: String = "30",   // лимит на каждый день или (если splitWeekend) на будни
     val splitWeekend: Boolean = false,      // разный лимит в будни и в выходные
     val weekendLimitText: String = "60",    // лимит на выходные (если splitWeekend)
+    val grayscale: Boolean = false,         // по лимиту — чёрно-белый экран вместо блокировки
     val scheduleMode: ScheduleMode = ScheduleMode.NONE,
     val intervals: List<IntervalDraft> = emptyList(),
     val elements: Map<String, ElementDraft> = emptyMap(), // заблокированные части приложения (например, YouTube Shorts)
@@ -192,6 +193,8 @@ class RuleEditViewModel(
 
     fun setSplitWeekend(value: Boolean) = edit { it.copy(splitWeekend = value) }
 
+    fun setGrayscale(value: Boolean) = edit { it.copy(grayscale = value) }
+
     /** В поле лимита оставляем только цифры (не больше 4). */
     fun setLimitText(text: String) = edit { it.copy(limitMinutesText = text.onlyDigits()) }
 
@@ -249,6 +252,7 @@ class RuleEditViewModel(
             weekdayLimitMinutes = if (d.limitEnabled) weekday else null,
             weekendLimitMinutes = if (d.limitEnabled) weekend else null,
             scheduleMode = d.scheduleMode,
+            grayscaleOnLimit = d.limitEnabled && d.grayscale,
             // "youtube_shorts" — всегда, "youtube_shorts:15" — после 15 минут в день
             blockedElements = d.elements.toSortedMap().map { (id, e) -> if (e.limited) "$id:${e.minutesText.toInt()}" else id }
                 .joinToString(","),
@@ -278,6 +282,7 @@ class RuleEditViewModel(
             limitMinutesText = weekday?.toString() ?: if (split) "" else "30",
             splitWeekend = split,
             weekendLimitText = weekend?.toString() ?: "",
+            grayscale = rule.grayscaleOnLimit,
             scheduleMode = rule.scheduleMode,
             intervals = intervals.map { IntervalDraft(it.startMinute, it.endMinute, it.days) },
             elements = rule.elementLimits.mapValues { (_, limit) ->

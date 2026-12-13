@@ -21,6 +21,7 @@ import androidx.sqlite.execSQL
  * Версия 7: итоги дней для серии-"огонька" (day_results).
  * Версия 8: блокировка частей приложения (app_rules.blockedElements, например YouTube Shorts).
  * Версия 9: порядок задач, который задаёт пользователь (tasks.position).
+ * Версия 10: чёрно-белый экран вместо блокировки по лимиту (app_rules.grayscaleOnLimit).
  */
 @Database(
     entities = [
@@ -28,14 +29,14 @@ import androidx.sqlite.execSQL
         BankTx::class, LimitSnapshot::class, BankSession::class, Task::class,
         ShoppingList::class, ShoppingItem::class, ShoppingHistory::class, DayResult::class,
     ],
-    version = 9,
+    version = 10,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3),
         AutoMigration(from = 3, to = 4, spec = AppDatabase.Migration3To4::class),
         AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6),
         AutoMigration(from = 6, to = 7), AutoMigration(from = 7, to = 8),
-        AutoMigration(from = 8, to = 9),
+        AutoMigration(from = 8, to = 9), AutoMigration(from = 9, to = 10),
     ],
 )
 abstract class AppDatabase : RoomDatabase() {
