@@ -2,10 +2,6 @@ package com.takeyourbrain.app.ui.common
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -19,19 +15,19 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -39,11 +35,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.takeyourbrain.app.R
+import com.takeyourbrain.app.domain.Tree
 import com.takeyourbrain.app.notifications.AppSound
 import com.takeyourbrain.app.ui.theme.LogoAccent
 import com.takeyourbrain.app.ui.theme.LogoBgBottom
 
-// "Маленькие праздники" на весь экран: фокус завершён и серия 7 / 30 дней.
+// "Маленькие праздники" на весь экран: фокус завершён и выросло дерево.
 
 /** Общий вид праздника: рисунок, подпись и кнопка на тёмном фоне логотипа. */
 @Composable
@@ -104,24 +101,20 @@ fun FocusDoneDialog(taskTitle: String?, onDismiss: () -> Unit) {
     }
 }
 
-/** Серия дошла до [days] дней: стрелка замыкает круг вокруг огонька, огонёк покачивается. Со звуком. */
+/** Выросло дерево: стрелка замыкает круг, а внутри дерево дорастает из ростка. [coins] — сколько монет пришло. Со звуком. */
 @Composable
-fun StreakDialog(days: Int, onDismiss: () -> Unit) {
+fun TreeDialog(coins: Int, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val ring = remember { Animatable(0f) }
+    var stage by remember { mutableIntStateOf(Tree.GROW_DAYS - 2) }
     LaunchedEffect(Unit) {
         AppSound.play(context, R.raw.tyb_logo_sound)
+        stage = Tree.GROW_DAYS
         ring.animateTo(1f, tween(1400, easing = FastOutSlowInEasing))
     }
-    val sway by rememberInfiniteTransition(label = "flame").animateFloat(
-        initialValue = -6f,
-        targetValue = 6f,
-        animationSpec = infiniteRepeatable(tween(900, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "sway"
-    )
     CelebrationDialog(
-        title = pluralStringResource(R.plurals.streak_days, days, days),
-        text = stringResource(R.string.streak_celebrate_text),
+        title = stringResource(R.string.tree_celebrate_title),
+        text = stringResource(R.string.tree_celebrate_text, pluralStringResource(R.plurals.coins_count, coins, coins)),
         button = stringResource(R.string.streak_celebrate_ok),
         onDismiss = onDismiss
     ) {
@@ -132,20 +125,8 @@ fun StreakDialog(days: Int, onDismiss: () -> Unit) {
             color = LogoAccent,
             trackColor = Color.White.copy(alpha = 0.12f)
         ) {
-            Icon(
-                painter = painterResource(R.drawable.ic_flame),
-                contentDescription = null,
-                tint = LogoAccent,
-                modifier = Modifier
-                    .size(96.dp)
-                    .graphicsLayer {
-                        rotationZ = sway
-                        // Огонёк "вспыхивает": растёт вместе со стрелкой
-                        val grow = 0.7f + 0.3f * ring.value
-                        scaleX = grow
-                        scaleY = grow
-                    }
-            )
+            // Заливка кроны непрозрачная: под ней контуры кругов, они не должны просвечивать
+            GrowingTree(stage = stage, color = LogoAccent, leafColor = LogoAccent.copy(alpha = 0.25f).compositeOver(LogoBgBottom), modifier = Modifier.size(140.dp))
         }
     }
 }

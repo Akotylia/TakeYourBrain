@@ -5,14 +5,18 @@
 Приложение для Android, которое помогает меньше отвлекаться на телефон. Вы сами решаете, сколько времени давать каждому приложению.
 
 - **Правила:** лимит на день (отдельно на будни и выходные), расписание или полная блокировка.
-- **Ч/б режим:** вместо блокировки по лимиту или расписанию экран становится чёрно-белым, а приложение остаётся открытым.
-  Нужно одно разрешение, его выдают с компьютера:
+- **Ч/б режим (бета):** вместо блокировки по лимиту или расписанию экран становится чёрно-белым, а приложение остаётся открытым.
+  Включается в Настройки → Дополнительно → Бета-функции. Нужно одно разрешение: его можно выдать без компьютера через
+  приложение [Shizuku](https://shizuku.rikka.app/) или с компьютера командой
   `adb shell pm grant com.takeyourbrain.app android.permission.WRITE_SECURE_SETTINGS`.
 - **Части приложений:** можно закрыть только Shorts в YouTube (и в YouTube Morphe) или Reels в Instagram, а остальное оставить.
 - **Фокус:** выбранные приложения заблокированы на нужное время.
-- **Банк времени:** неиспользованные минуты лимита копятся, их можно потратить в выходные.
-- **Огонёк:** сколько дней подряд вы не превышаете лимиты. Есть виджет.
-- **Дела:** задачи с напоминаниями (порядок меняется перетаскиванием) и списки покупок.
+- **Банк времени:** неиспользованные минуты лимита копятся. В дни трат (по умолчанию суббота и воскресенье) кончился лимит —
+  время само идёт из банка, приходит уведомление.
+- **Дерево:** подрастает за каждый день без превышения лимитов. За 7 дней вырастает и даёт 25 монет — их можно потратить
+  на лишний час в банке. Сорвались — дерево погибает и растёт заново. Есть виджет.
+- **Дела:** свои списки задач с любыми названиями (напоминания, перетаскивание), ежедневник на неделю, покупки и фокус.
+  Плитки можно переставлять и прятать.
 - **Статистика:** время за день и за 7 дней.
 - **PIN-код:** правила нельзя поменять в момент слабости.
 
@@ -49,14 +53,18 @@ takeyourbrain067@gmail.com
 An Android app that helps you get less distracted by your phone. You decide how much time each app gets.
 
 - **Rules:** a daily limit (separate for weekdays and weekends), a schedule or a full block.
-- **Grayscale mode:** instead of blocking by the limit or the schedule, the screen turns black and white and the app stays open.
-  It needs one permission, granted from a computer:
+- **Grayscale mode (beta):** instead of blocking by the limit or the schedule, the screen turns black and white and the app stays open.
+  Turn it on in Settings → More → Beta features. It needs one permission: grant it without a computer through the
+  [Shizuku](https://shizuku.rikka.app/) app, or from a computer with
   `adb shell pm grant com.takeyourbrain.app android.permission.WRITE_SECURE_SETTINGS`.
 - **Parts of apps:** block only Shorts in YouTube (and YouTube Morphe) or Reels in Instagram and keep the rest.
 - **Focus:** chosen apps stay blocked for the time you pick.
-- **Time bank:** unused limit minutes are saved up, and you can spend them on weekends.
-- **Flame streak:** how many days in a row you stay within your limits. There is a widget.
-- **To-do:** tasks with reminders (drag to reorder) and shopping lists.
+- **Time bank:** unused limit minutes are saved up. On spending days (Saturday and Sunday by default), when the limit runs out,
+  time is taken from the bank automatically and you get a notification.
+- **Tree:** grows a little every day you stay within your limits. In 7 days it is fully grown and gives 25 coins — spend them
+  on an extra hour in the bank. Break a limit and the tree dies and starts again. There is a widget.
+- **To-do:** your own task lists with any names (reminders, drag to reorder), a weekly planner, shopping and focus.
+  Tiles can be rearranged and hidden.
 - **Statistics:** time for the day and for 7 days.
 - **PIN:** rules cannot be changed in a weak moment.
 

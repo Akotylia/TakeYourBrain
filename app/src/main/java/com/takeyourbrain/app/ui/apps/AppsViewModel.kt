@@ -17,6 +17,7 @@ import com.takeyourbrain.app.data.BlockLogRepository
 import com.takeyourbrain.app.data.RulesRepository
 import com.takeyourbrain.app.data.SettingsRepository
 import com.takeyourbrain.app.data.StreakRepository
+import com.takeyourbrain.app.domain.Tree
 import com.takeyourbrain.app.data.UsageRepository
 import com.takeyourbrain.app.data.db.AppRule
 import com.takeyourbrain.app.domain.ProtectedApps
@@ -48,8 +49,8 @@ data class AppsUiState(
     val blockedSort: AppSort = AppSort.USAGE,     // сортировка раздела "Заблокированные"
     val allSort: AppSort = AppSort.USAGE,         // сортировка раздела "Все приложения"
     val blocksToday: Int = 0,                      // сколько раз сегодня сработала блокировка
-    val streak: Int = 0,                           // огонёк: дней подряд без превышений
-    val celebrateStreak: Int? = null,              // серия дошла до рубежа (7, 30) — показать праздник
+    val streak: Int = 0,                           // дней подряд без превышений (рядом с деревом)
+    val celebrateCoins: Int? = null,               // выросло дерево — праздник и сколько монет пришло
 ) {
     /** Всё время в приложениях за сегодня (как в статистике). */
     val totalTodayMs: Long get() = apps.sumOf { it.usageTodayMs }
@@ -138,16 +139,14 @@ class AppsViewModel(
                 )
             }
             val streak = streakRepository.info().current
-            val milestone = streakRepository.milestoneToCelebrate(streak)
-            _state.update { it.copy(streak = streak, celebrateStreak = milestone) }
+            val trees = streakRepository.takeCelebration()
+            _state.update { it.copy(streak = streak, celebrateCoins = if (trees > 0) trees * Tree.COINS_PER_TREE else it.celebrateCoins) }
         }
     }
 
-    /** Праздник серии показан: этот рубеж больше не празднуем. */
+    /** Праздник дерева показан. */
     fun dismissCelebration() {
-        val milestone = _state.value.celebrateStreak ?: return
-        _state.update { it.copy(celebrateStreak = null) }
-        viewModelScope.launch { streakRepository.markCelebrated(milestone) }
+        _state.update { it.copy(celebrateCoins = null) }
     }
 
     companion object {

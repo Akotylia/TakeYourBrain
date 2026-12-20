@@ -9,6 +9,7 @@ import com.takeyourbrain.app.domain.BankPricing
 import com.takeyourbrain.app.domain.BlockReason
 import com.takeyourbrain.app.domain.RuleEvaluator
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNull
 import org.junit.Test
 import java.time.DayOfWeek
@@ -75,16 +76,23 @@ class RulesV2Test {
     }
 
     @Test
-    fun pricingTakesMostExpensiveReason() {
-        val limit = BlockReason.LimitReached(30)
-        val outside = BlockReason.OutsideAllowed(null)
-        val inside = BlockReason.InsideBlocked(at(27, 20))
-        assertEquals(1, BankPricing.multiplier(listOf(limit), insideBlockedBuyable = false))
-        assertEquals(2, BankPricing.multiplier(listOf(limit, outside), insideBlockedBuyable = false))
-        assertNull(BankPricing.multiplier(listOf(limit, inside), insideBlockedBuyable = false))
-        assertEquals(3, BankPricing.multiplier(listOf(limit, inside), insideBlockedBuyable = true))
-        assertNull(BankPricing.multiplier(listOf(BlockReason.FullBlock), insideBlockedBuyable = true))
-        assertNull(BankPricing.multiplier(listOf(BlockReason.FocusMode(at(27, 20))), insideBlockedBuyable = true))
+    fun bankIsSpentAutomaticallyAfterLimit() {
+        val limit = 30 * 60_000L
+        // До лимита банк не тратится; до блокировки (лимит + банк) остаётся 80 мин
+        val before = BankPricing.autoSpend(10 * 60_000L, limit, 60)
+        assertEquals(0, before.spentMinutes)
+        assertEquals(80 * 60_000L, limit - before.checkedMs)
+        // 30 мин 10 с при лимите 30 — начатая минута из банка
+        val over = BankPricing.autoSpend(30 * 60_000L + 10_000L, limit, 60)
+        assertEquals(1, over.spentMinutes)
+        assertTrue(over.checkedMs < limit) // ещё не блокируем
+        // Лимит 30 + банк 60: на 90-й минуте блокировка, потрачено ровно 60
+        val end = BankPricing.autoSpend(90 * 60_000L, limit, 60)
+        assertEquals(60, end.spentMinutes)
+        assertEquals(limit, end.checkedMs)
+        // Банк пуст или лимита нет — всё как раньше
+        assertEquals(BankPricing.AutoSpend(45 * 60_000L, 0), BankPricing.autoSpend(45 * 60_000L, limit, 0))
+        assertEquals(BankPricing.AutoSpend(45 * 60_000L, 0), BankPricing.autoSpend(45 * 60_000L, null, 60))
     }
 
     @Test

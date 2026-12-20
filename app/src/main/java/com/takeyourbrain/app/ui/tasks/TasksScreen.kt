@@ -58,12 +58,12 @@ import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 import java.time.LocalDateTime
 
-/** Список задач: активные (порядок меняется перетаскиванием после долгого нажатия), затем выполненные. */
+/** Один список задач: активные (порядок меняется перетаскиванием после долгого нажатия), затем выполненные. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TasksScreen(
     onBack: () -> Unit,
-    onOpenTask: (id: Long) -> Unit,
+    onOpenTask: (taskId: Long, listId: Long) -> Unit,
     viewModel: TasksViewModel = viewModel(factory = TasksViewModel.Factory),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -107,7 +107,7 @@ fun TasksScreen(
         topBar = {
             TopAppBar(
                 colors = clearTopBarColors(),
-                title = { Text(stringResource(R.string.todo_tasks)) },
+                title = { Text(listTitle(state.listName), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(painterResource(R.drawable.ic_arrow_back), stringResource(R.string.back))
@@ -117,7 +117,7 @@ fun TasksScreen(
         },
         floatingActionButton = {
             ExtendedFloatingActionButton(
-                onClick = { onOpenTask(0L) },
+                onClick = { onOpenTask(0L, viewModel.listId) },
                 icon = { Icon(painterResource(R.drawable.ic_add), contentDescription = null) },
                 text = { Text(stringResource(R.string.task_new)) }
             )
@@ -153,7 +153,7 @@ fun TasksScreen(
                         TaskRow(
                             task = task,
                             onCheck = { viewModel.setDone(task, true) { next -> markedNext = next } },
-                            onClick = { onOpenTask(task.id) },
+                            onClick = { onOpenTask(task.id, viewModel.listId) },
                             modifier = Modifier.longPressDraggableHandle(
                                 onDragStarted = {
                                     if (haptics) haptic.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
@@ -189,7 +189,7 @@ fun TasksScreen(
                         TaskRow(
                             task = task,
                             onCheck = { viewModel.setDone(task, false) {} },
-                            onClick = { onOpenTask(task.id) }
+                            onClick = { onOpenTask(task.id, viewModel.listId) }
                         )
                     }
                 }

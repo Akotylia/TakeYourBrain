@@ -29,7 +29,6 @@ data class SettingsUiState(
     val bankCap: Int = SettingsRepository.DEFAULT_BANK_CAP,
     val bankWeeklyReset: Boolean = true,
     val bankSpendDays: Set<DayOfWeek> = AppRule.WEEKEND,
-    val bankInsideBlockedBuyable: Boolean = false,
     val quietEnabled: Boolean = false,
     val quietStart: Int = SettingsRepository.DEFAULT_QUIET_START,
     val quietEnd: Int = SettingsRepository.DEFAULT_QUIET_END,
@@ -84,9 +83,6 @@ class SettingsViewModel(
             settingsRepository.bankSpendDays.collect { days -> _state.update { it.copy(bankSpendDays = days) } }
         }
         viewModelScope.launch {
-            settingsRepository.bankInsideBlockedBuyable.collect { on -> _state.update { it.copy(bankInsideBlockedBuyable = on) } }
-        }
-        viewModelScope.launch {
             combine(settingsRepository.quietEnabled, settingsRepository.quietStart, settingsRepository.quietEnd, ::Triple)
                 .collect { (on, start, end) -> _state.update { it.copy(quietEnabled = on, quietStart = start, quietEnd = end) } }
         }
@@ -111,10 +107,6 @@ class SettingsViewModel(
 
     fun setBankSpendDays(days: Set<DayOfWeek>) {
         viewModelScope.launch { settingsRepository.setBankSpendDays(days) }
-    }
-
-    fun setBankInsideBlockedBuyable(enabled: Boolean) {
-        viewModelScope.launch { settingsRepository.setBankInsideBlockedBuyable(enabled) }
     }
 
     suspend fun checkPin(pin: String): PinCheck = pinRepository.check(pin)

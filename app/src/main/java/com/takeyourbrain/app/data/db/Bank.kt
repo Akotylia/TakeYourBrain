@@ -12,9 +12,10 @@ import kotlinx.coroutines.flow.Flow
 /** Зачем изменился банк. */
 enum class BankTxReason {
     EARN_DAILY, // сэкономленное за день время
-    SPEND,      // взяли минуты на экране блокировки
-    REFUND,     // вернули неиспользованный остаток
+    SPEND,      // потрачено: с 2.0 одна запись на приложение и день (day), обновляется по мере траты
+    REFUND,     // вернули неиспользованный остаток (только у трат до 2.0)
     EXPIRE,     // банк сгорел в ночь на понедельник
+    BONUS,      // час, купленный за монеты дерева
 }
 
 /**
@@ -44,6 +45,7 @@ data class LimitSnapshot(
 )
 
 /**
+ * Время, взятое из банка вручную (до 2.0). С 2.0 банк тратится сам, таблица больше не используется.
  * Время, взятое из банка: приложение открыто до [endsAt].
  * [multiplier] — сколько минут банка стоила минута (1, 2 или 3), нужно для возврата остатка.
  */
@@ -59,6 +61,13 @@ data class BankSession(
 interface BankDao {
     @Insert
     suspend fun insertTx(tx: BankTx)
+
+    /** Трата из банка за день [day] (с 2.0 — одна запись на приложение и день). */
+    @Query("SELECT * FROM bank_tx WHERE packageName = :packageName AND reason = 'SPEND' AND day = :day LIMIT 1")
+    suspend fun spendOn(packageName: String, day: String): BankTx?
+
+    @Query("UPDATE bank_tx SET amount = :amount, time = :time WHERE id = :id")
+    suspend fun updateTx(id: Long, amount: Int, time: Long)
 
     @Query("SELECT COALESCE(SUM(amount), 0) FROM bank_tx WHERE packageName = :packageName")
     suspend fun balance(packageName: String): Int

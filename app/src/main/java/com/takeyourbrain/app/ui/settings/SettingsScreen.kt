@@ -57,7 +57,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.takeyourbrain.app.R
 import com.takeyourbrain.app.data.PassRepository
 import com.takeyourbrain.app.data.SettingsRepository
-import com.takeyourbrain.app.domain.BankPricing
 import com.takeyourbrain.app.permissions.SystemSettings
 import com.takeyourbrain.app.ui.common.AppAlertDialog
 import com.takeyourbrain.app.ui.common.CardShape
@@ -212,19 +211,6 @@ fun SettingsScreen(
                     R.drawable.ic_repeat, R.string.settings_bank_weekly_reset,
                     R.string.settings_bank_weekly_reset_desc, state.bankWeeklyReset
                 ) { value -> pendingChange = { viewModel.setBankWeeklyReset(value) } }
-                RowDivider()
-                SettingsRow(
-                    icon = R.drawable.ic_lock,
-                    title = stringResource(R.string.settings_bank_buy_blocked),
-                    subtitle = pluralStringResource(
-                        R.plurals.settings_bank_buy_blocked_desc, BankPricing.INSIDE_BLOCKED, BankPricing.INSIDE_BLOCKED
-                    ),
-                    onClick = {
-                        val value = !state.bankInsideBlockedBuyable
-                        pendingChange = { viewModel.setBankInsideBlockedBuyable(value) }
-                    },
-                    trailing = { Switch(checked = state.bankInsideBlockedBuyable, onCheckedChange = null) }
-                )
             }
 
             SettingsGroup(R.string.settings_section_reminders) {

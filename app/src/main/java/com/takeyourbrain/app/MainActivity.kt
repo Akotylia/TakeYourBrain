@@ -59,7 +59,14 @@ class MainActivity : ComponentActivity() {
                 val pinSet by container.pinRepository.isPinSet.collectAsStateWithLifecycle(initialValue = true)
                 // Открыли из уведомления-напоминания — сразу показываем задачи (только при первом создании экрана)
                 val openTasks = savedInstanceState == null && intent.getBooleanExtra(EXTRA_OPEN_TASKS, false)
-                startRoute?.let { AppNavigation(startRoute = it, pinSet = pinSet, openTasks = openTasks) }
+                val openListId = intent.getLongExtra(EXTRA_OPEN_LIST, -1L).takeIf { savedInstanceState == null && it > 0 }
+                val openPlanner = savedInstanceState == null && intent.getBooleanExtra(EXTRA_OPEN_PLANNER, false)
+                startRoute?.let {
+                    AppNavigation(
+                        startRoute = it, pinSet = pinSet, openTasks = openTasks, openListId = openListId,
+                        openPlanner = openPlanner,
+                    )
+                }
             }
             }
         }
@@ -82,7 +89,13 @@ class MainActivity : ComponentActivity() {
         /** Сколько идёт анимация заставки (как в res/drawable/avd_tyb_splash.xml). */
         private const val SPLASH_MS = 800L
 
-        /** Флаг в Intent: открыть список задач (нажали на напоминание). */
+        /** Флаг в Intent: открыть вкладку "Дела" (кнопка на экране блокировки). */
         const val EXTRA_OPEN_TASKS = "open_tasks"
+
+        /** id списка задач в Intent: открыть этот список (нажали на напоминание). */
+        const val EXTRA_OPEN_LIST = "open_list"
+
+        /** Флаг в Intent: открыть ежедневник (нажали на его напоминание). */
+        const val EXTRA_OPEN_PLANNER = "open_planner"
     }
 }

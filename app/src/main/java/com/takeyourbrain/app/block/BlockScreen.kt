@@ -134,20 +134,22 @@ fun BlockScreen(
                 textAlign = TextAlign.Center
             )
             // "Вместо этого" — задачи из ежедневника
-            TasksSection(taskRepository = container.taskRepository, onOpenTasks = onOpenTasks)
+            TasksSection(
+                taskRepository = container.taskRepository,
+                plannerRepository = container.plannerRepository,
+                onOpenTasks = onOpenTasks
+            )
             Spacer(Modifier.height(24.dp))
             Button(onClick = onGoHome, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.block_go_home))
             }
-            // Время из банка (если банк здесь работает: не фокус, не полная блокировка)
-            info.bankMultiplier?.let { multiplier ->
+            // Банк тратится сам; если лимит всё же кончился — объясняем почему
+            if (info.decision.reason is BlockReason.LimitReached) {
                 Spacer(Modifier.height(24.dp))
                 BankSection(
                     packageName = info.packageName,
-                    multiplier = multiplier,
                     bankRepository = container.bankRepository,
-                    settingsRepository = container.settingsRepository,
-                    onOpenApp = onOpenApp
+                    settingsRepository = container.settingsRepository
                 )
             }
             // В фокусе и при полной блокировке пропуски не действуют

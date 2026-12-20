@@ -23,8 +23,8 @@ android {
         applicationId = "com.takeyourbrain.app"
         minSdk = 33
         targetSdk = 37
-        versionCode = 5
-        versionName = "1.3.1"
+        versionCode = 6
+        versionName = "2.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -101,6 +101,10 @@ dependencies {
 
     // Reorderable — перетаскивание задач в списке (долгое нажатие)
     implementation(libs.reorderable)
+
+    // Shizuku — выдача WRITE_SECURE_SETTINGS для ч/б режима без компьютера
+    implementation(libs.shizuku.api)
+    implementation(libs.shizuku.provider)
 
     testImplementation(libs.junit)
     androidTestImplementation(platform(libs.androidx.compose.bom))

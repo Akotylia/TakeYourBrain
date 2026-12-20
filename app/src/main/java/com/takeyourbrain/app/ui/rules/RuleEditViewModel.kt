@@ -21,6 +21,7 @@ import com.takeyourbrain.app.data.InstalledApp
 import com.takeyourbrain.app.data.PinCheck
 import com.takeyourbrain.app.data.PinRepository
 import com.takeyourbrain.app.data.RulesRepository
+import com.takeyourbrain.app.data.SettingsRepository
 import com.takeyourbrain.app.data.UsageRepository
 import com.takeyourbrain.app.data.db.AppRule
 import com.takeyourbrain.app.data.db.RuleWithIntervals
@@ -29,6 +30,7 @@ import com.takeyourbrain.app.data.db.ScheduleMode
 import com.takeyourbrain.app.data.db.daysToMask
 import com.takeyourbrain.app.domain.BlockableElement
 import com.takeyourbrain.app.ui.navigation.Routes
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.time.DayOfWeek
 
@@ -72,6 +74,7 @@ class RuleEditViewModel(
     private val bankRepository: BankRepository,
     private val pinRepository: PinRepository,
     private val elementUsageRepository: ElementUsageRepository,
+    private val settingsRepository: SettingsRepository,
 ) : ViewModel() {
 
     /** Для какого приложения правило (берётся из адреса экрана). */
@@ -96,6 +99,9 @@ class RuleEditViewModel(
         private set
     var isLoaded by mutableStateOf(false)
         private set
+    /** Включена ли бета-функция "Ч/б режим" (без неё карточки в правиле нет). */
+    var betaGrayscale by mutableStateOf(false)
+        private set
     /** Текст ошибки (id строки) или null, если ошибок нет. */
     var errorRes by mutableStateOf<Int?>(null)
         private set
@@ -114,6 +120,7 @@ class RuleEditViewModel(
 
     init {
         viewModelScope.launch {
+            betaGrayscale = settingsRepository.betaGrayscale.first()
             app = appsRepository.getApp(packageName)
             usageTodayMs = usageRepository.getTodayUsage()[packageName] ?: 0L
             // Ожидание снятия могло уже закончиться — сначала доводим его до конца
@@ -303,6 +310,7 @@ class RuleEditViewModel(
                     container.bankRepository,
                     container.pinRepository,
                     container.elementUsageRepository,
+                    container.settingsRepository,
                 )
             }
         }

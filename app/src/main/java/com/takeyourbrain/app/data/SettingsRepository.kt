@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.takeyourbrain.app.data.db.AppRule
 import com.takeyourbrain.app.data.db.daysFromMask
@@ -14,6 +15,7 @@ import com.takeyourbrain.app.data.db.daysToMask
 import com.takeyourbrain.app.domain.QuietHours
 import com.takeyourbrain.app.ui.theme.ThemeMode
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import java.time.DayOfWeek
 
@@ -34,7 +36,6 @@ class SettingsRepository(private val context: Context) {
         val BANK_CAP = intPreferencesKey("bank_cap")
         val BANK_WEEKLY_RESET = booleanPreferencesKey("bank_weekly_reset")
         val BANK_SPEND_DAYS = intPreferencesKey("bank_spend_days")
-        val BANK_INSIDE_BLOCKED_BUYABLE = booleanPreferencesKey("bank_inside_blocked_buyable")
         val QUIET_ENABLED = booleanPreferencesKey("quiet_enabled")
         val QUIET_START = intPreferencesKey("quiet_start")
         val QUIET_END = intPreferencesKey("quiet_end")
@@ -45,6 +46,9 @@ class SettingsRepository(private val context: Context) {
         val GLASS = booleanPreferencesKey("glass")
         val USER_NAME = stringPreferencesKey("user_name")
         val BANK_INTRO_SEEN = booleanPreferencesKey("bank_intro_seen")
+        val BETA_GRAYSCALE = booleanPreferencesKey("beta_grayscale")
+        val TODO_ORDER = stringPreferencesKey("todo_order")
+        val TODO_HIDDEN = stringSetPreferencesKey("todo_hidden")
     }
 
     /** Тихие часы для напоминаний: включены ли и с какого по какое время (минуты от полуночи). */
@@ -69,7 +73,40 @@ class SettingsRepository(private val context: Context) {
         }
     }
 
-    /** Потолок банка времени (минут на одно приложение). */
+    /** Вкладка "Дела": порядок плиток (ключи [com.takeyourbrain.app.domain.TodoTiles]) и какие скрыты. */
+    val todoOrder: Flow<List<String>> = context.dataStore.data.map { prefs ->
+        prefs[Keys.TODO_ORDER]?.split(',')?.filter { it.isNotBlank() }.orEmpty()
+    }
+    val todoHidden: Flow<Set<String>> = context.dataStore.data.map { it[Keys.TODO_HIDDEN].orEmpty() }
+
+    suspend fun setTodoOrder(keys: List<String>) {
+        context.dataStore.edit { it[Keys.TODO_ORDER] = keys.joinToString(",") }
+    }
+
+    suspend fun setTodoHidden(key: String, hidden: Boolean) {
+        context.dataStore.edit { prefs ->
+            val now = prefs[Keys.TODO_HIDDEN].orEmpty()
+            prefs[Keys.TODO_HIDDEN] = if (hidden) now + key else now - key
+        }
+    }
+
+    /** Бета-функция "Ч/б режим": показывать ли её в правилах. */
+    val betaGrayscale: Flow<Boolean> = context.dataStore.data.map { it[Keys.BETA_GRAYSCALE] ?: false }
+
+    suspend fun setBetaGrayscale(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.BETA_GRAYSCALE] = enabled }
+    }
+
+    /**
+     * Один раз после обновления до 2.0: кто уже пользовался ч/б режимом (до бета-функций он был в каждом правиле),
+     * у того бета включается сама. [inUse] — есть ли правила с ч/б режимом.
+     */
+    suspend fun initBetaGrayscale(inUse: suspend () -> Boolean) {
+        if (context.dataStore.data.first()[Keys.BETA_GRAYSCALE] != null) return
+        val on = inUse()
+        context.dataStore.edit { if (it[Keys.BETA_GRAYSCALE] == null) it[Keys.BETA_GRAYSCALE] = on }
+    }
+
     /** Тема: как в телефоне / светлая / тёмная. */
     val themeMode: Flow<ThemeMode> = context.dataStore.data.map { prefs ->
         ThemeMode.entries.firstOrNull { it.name == prefs[Keys.THEME] } ?: ThemeMode.SYSTEM
@@ -141,14 +178,6 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setBankSpendDays(days: Set<DayOfWeek>) {
         context.dataStore.edit { it[Keys.BANK_SPEND_DAYS] = daysToMask(days) }
-    }
-
-    /** Можно ли выкупать время внутри окна "заблокировано" (дороже, ×3). По умолчанию нельзя. */
-    val bankInsideBlockedBuyable: Flow<Boolean> =
-        context.dataStore.data.map { it[Keys.BANK_INSIDE_BLOCKED_BUYABLE] ?: false }
-
-    suspend fun setBankInsideBlockedBuyable(enabled: Boolean) {
-        context.dataStore.edit { it[Keys.BANK_INSIDE_BLOCKED_BUYABLE] = enabled }
     }
 
     /** Сколько разовых пропусков можно взять за день (на все приложения вместе). */

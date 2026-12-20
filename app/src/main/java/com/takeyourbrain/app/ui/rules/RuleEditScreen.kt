@@ -1,7 +1,5 @@
 package com.takeyourbrain.app.ui.rules
 
-import android.content.ClipData
-import android.content.ClipboardManager
 import androidx.annotation.StringRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
@@ -66,7 +64,6 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -76,6 +73,7 @@ import com.takeyourbrain.app.data.RulesRepository
 import com.takeyourbrain.app.data.db.ScheduleMode
 import com.takeyourbrain.app.domain.BlockableElement
 import com.takeyourbrain.app.service.Grayscale
+import com.takeyourbrain.app.ui.beta.GrayscalePermissionDialog
 import com.takeyourbrain.app.ui.common.AppAlertDialog
 import com.takeyourbrain.app.ui.common.ArrowLoader
 import com.takeyourbrain.app.ui.common.ArrowRing
@@ -174,13 +172,16 @@ fun RuleEditScreen(
                 }
             }
 
-            // 2. "Ч/б режим": лимит и расписание обесцвечивают экран вместо блокировки
-            SectionCard {
-                GrayscaleOption(
-                    checked = draft.grayscale,
-                    hasTarget = draft.limitEnabled || draft.scheduleMode != ScheduleMode.NONE,
-                    onCheckedChange = viewModel::setGrayscale
-                )
+            // 2. "Ч/б режим" (бета-функция): лимит и расписание обесцвечивают экран вместо блокировки.
+            // Виден, если бета включена в Настройках, или если режим уже стоит в правиле (чтобы можно было выключить)
+            if (viewModel.betaGrayscale || draft.grayscale) {
+                SectionCard {
+                    GrayscaleOption(
+                        checked = draft.grayscale,
+                        hasTarget = draft.limitEnabled || draft.scheduleMode != ScheduleMode.NONE,
+                        onCheckedChange = viewModel::setGrayscale
+                    )
+                }
             }
 
             // 3. Дневной лимит
@@ -363,8 +364,8 @@ fun RuleEditScreen(
 }
 
 /**
- * "Ч/б режим". Без разрешения WRITE_SECURE_SETTINGS включить нельзя: показываем окно с командой,
- * которую нужно один раз выполнить на компьютере. [hasTarget] — включены лимит или расписание (без них режиму не на что действовать).
+ * "Ч/б режим". Без разрешения WRITE_SECURE_SETTINGS включить нельзя: показываем окно, как его выдать
+ * (через Shizuku или с компьютера). [hasTarget] — включены лимит или расписание (без них режиму не на что действовать).
  */
 @Composable
 private fun GrayscaleOption(checked: Boolean, hasTarget: Boolean, onCheckedChange: (Boolean) -> Unit) {
@@ -401,58 +402,6 @@ private fun GrayscaleOption(checked: Boolean, hasTarget: Boolean, onCheckedChang
             onDismiss = { showHelp = false }
         )
     }
-}
-
-/** Как выдать разрешение: команда для компьютера, "Скопировать" и "Проверить". */
-@Composable
-private fun GrayscalePermissionDialog(onGranted: () -> Unit, onDismiss: () -> Unit) {
-    val context = LocalContext.current
-    var notYet by remember { mutableStateOf(false) }
-    AppAlertDialog(
-        onDismissRequest = onDismiss,
-        icon = { Icon(painterResource(R.drawable.ic_theme), contentDescription = null) },
-        title = { Text(stringResource(R.string.grayscale_permission_title)) },
-        text = {
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Text(stringResource(R.string.grayscale_permission_text))
-                Card(shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
-                    Text(
-                        text = Grayscale.GRANT_COMMAND,
-                        fontFamily = FontFamily.Monospace,
-                        style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.padding(12.dp)
-                    )
-                }
-                TextButton(
-                    onClick = {
-                        // Android 13+ сам показывает, что текст скопирован
-                        val clipboard = context.getSystemService(ClipboardManager::class.java)
-                        clipboard.setPrimaryClip(ClipData.newPlainText("adb", Grayscale.GRANT_COMMAND))
-                    },
-                    modifier = Modifier.align(Alignment.End)
-                ) { Text(stringResource(R.string.grayscale_copy)) }
-                Text(stringResource(R.string.grayscale_permission_after), style = MaterialTheme.typography.bodySmall)
-                if (notYet) {
-                    Text(
-                        text = stringResource(R.string.grayscale_not_yet),
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = { if (Grayscale.isAllowed(context)) onGranted() else notYet = true }) {
-                Text(stringResource(R.string.grayscale_check))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.dialog_cancel)) }
-        }
-    )
 }
 
 /** "Всегда" или "После лимита": таблетки, а для лимита — тот же выбор минут, что и у дневного лимита. */

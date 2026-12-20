@@ -10,12 +10,13 @@ import android.widget.RemoteViews
 import com.takeyourbrain.app.MainActivity
 import com.takeyourbrain.app.R
 import com.takeyourbrain.app.TakeYourBrainApp
+import com.takeyourbrain.app.domain.Tree
 import com.takeyourbrain.app.notifications.Notifications
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
-/** Виджет "Огонёк" на экране телефона: сколько дней подряд без превышения лимитов. */
+/** Виджет "Дерево" на экране телефона: сколько дней подряд без превышения лимитов и как растёт дерево. */
 class StreakWidgetProvider : AppWidgetProvider() {
     // Система просит обновить виджет: считаем серию, а info() сама перерисует его через StreakWidget.show
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
@@ -32,8 +33,8 @@ class StreakWidgetProvider : AppWidgetProvider() {
 }
 
 object StreakWidget {
-    /** Показывает серию [days] на всех виджетах (если их нет, ничего не делает). */
-    fun show(context: Context, days: Int) {
+    /** Показывает серию [days] и стадию дерева [treeStage] на всех виджетах (если их нет, ничего не делает). */
+    fun show(context: Context, days: Int, treeStage: Int) {
         val manager = AppWidgetManager.getInstance(context)
         val ids = manager.getAppWidgetIds(ComponentName(context, StreakWidgetProvider::class.java))
         if (ids.isEmpty()) return
@@ -41,9 +42,10 @@ object StreakWidget {
         val strings = Notifications.localized(context)
         val views = RemoteViews(context.packageName, R.layout.widget_streak).apply {
             setTextViewText(R.id.widget_days, strings.resources.getQuantityString(R.plurals.streak_days, days, days))
-            setTextViewText(R.id.widget_caption, strings.getString(R.string.streak_title))
-            // Серии нет — огонёк серый
-            setColorStateList(R.id.widget_flame, "setImageTintList", if (days > 0) R.color.widget_flame else R.color.widget_flame_off)
+            setTextViewText(R.id.widget_caption, strings.getString(R.string.tree_widget_caption, treeStage, Tree.GROW_DAYS))
+            // Серии нет — дерево серое
+            val active = days > 0 || treeStage > 0
+            setColorStateList(R.id.widget_icon, "setImageTintList", if (active) R.color.widget_tree else R.color.widget_tree_off)
             setOnClickPendingIntent(R.id.widget_root, openApp(context))
         }
         manager.updateAppWidget(ids, views)

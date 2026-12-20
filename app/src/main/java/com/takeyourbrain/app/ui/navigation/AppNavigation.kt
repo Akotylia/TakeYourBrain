@@ -24,6 +24,9 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.takeyourbrain.app.R
+import com.takeyourbrain.app.data.db.TaskList
+import com.takeyourbrain.app.ui.beta.BetaScreen
+import com.takeyourbrain.app.ui.planner.PlannerScreen
 import com.takeyourbrain.app.ui.apps.AppsScreen
 import com.takeyourbrain.app.ui.bank.BankScreen
 import com.takeyourbrain.app.ui.common.GlassBackdrop
@@ -55,9 +58,8 @@ object Routes {
     const val PIN_CHANGE = "pin_change" // смена PIN из Настроек
     // Вкладки
     const val APPS = "apps"
-    const val FOCUS = "focus"
-    const val TODO = "todo"     // "Дела": плитки "Задачи" и "Покупки"
-    const val PROFILE = "profile" // огонёк серии, банк, статистика, настройки
+    const val TODO = "todo"     // "Дела": плитки — списки задач, покупки, фокус
+    const val PROFILE = "profile" // дерево и монеты, банк, статистика, настройки
 
     // Экраны внутри вкладок
     const val STATS = "stats"   // открывается карточкой "Сегодня" на вкладке "Приложения" и из профиля
@@ -65,13 +67,18 @@ object Routes {
     const val SETTINGS = "settings"   // из профиля
     const val SETTINGS_MORE = "settings_more" // Настройки → Дополнительно
     const val PRIVACY = "privacy"     // политика конфиденциальности
-    const val TASKS = "tasks"   // список задач
+    const val BETA = "beta"           // Дополнительно → Бета-функции
+    const val FOCUS = "focus"   // фокус (плитка в "Делах")
+    const val ARG_LIST_ID = "listId"
+    const val TASKS = "tasks/{$ARG_LIST_ID}"   // один список задач
+    fun tasks(listId: Long) = "tasks/$listId"
     const val ARG_TASK_ID = "taskId"
-    const val TASK = "task/{$ARG_TASK_ID}" // задача (0 — новая)
-    fun task(id: Long) = "task/$id"
+    const val TASK = "task/{$ARG_TASK_ID}?list={$ARG_LIST_ID}" // задача (0 — новая, тогда list — в какой список)
+    fun task(id: Long, listId: Long) = "task/$id?list=$listId"
     const val FOCUS_TASK = "focus_task/{$ARG_TASK_ID}" // фокус на задаче
     fun focusTask(id: Long) = "focus_task/$id"
     const val SHOPPING = "shopping" // список покупок
+    const val PLANNER = "planner"   // ежедневник
 
     // Экран правила: в адресе передаём имя пакета приложения, например "rule/com.google.android.youtube"
     const val ARG_PACKAGE_NAME = "packageName"
@@ -82,7 +89,6 @@ object Routes {
 /** Вкладки нижней навигации. */
 private enum class Tab(val route: String, @param:StringRes val label: Int, @param:DrawableRes val icon: Int) {
     APPS(Routes.APPS, R.string.nav_apps, R.drawable.ic_apps),
-    FOCUS(Routes.FOCUS, R.string.nav_focus, R.drawable.ic_focus),
     TODO(Routes.TODO, R.string.nav_todo, R.drawable.ic_todo),
     PROFILE(Routes.PROFILE, R.string.nav_profile, R.drawable.ic_profile),
 }
@@ -90,10 +96,17 @@ private enum class Tab(val route: String, @param:StringRes val label: Int, @para
 /**
  * Корневой экран: нижняя навигация и область, где показываются экраны.
  * [startRoute] — первый экран: помощник по разрешениям при первом запуске, иначе список приложений.
- * [openTasks] — сразу открыть список задач (нажали на напоминание).
+ * [openTasks] — сразу открыть "Дела" (кнопка на экране блокировки), [openListId] — этот список задач (нажали на напоминание),
+ * [openPlanner] — ежедневник (нажали на его напоминание).
  */
 @Composable
-fun AppNavigation(startRoute: String, pinSet: Boolean, openTasks: Boolean = false) {
+fun AppNavigation(
+    startRoute: String,
+    pinSet: Boolean,
+    openTasks: Boolean = false,
+    openListId: Long? = null,
+    openPlanner: Boolean = false,
+) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
@@ -107,8 +120,11 @@ fun AppNavigation(startRoute: String, pinSet: Boolean, openTasks: Boolean = fals
             }
         }
     }
-    LaunchedEffect(openTasks) {
-        if (openTasks && startRoute == Routes.APPS) navController.navigate(Routes.TASKS)
+    LaunchedEffect(openTasks, openListId, openPlanner) {
+        if (startRoute != Routes.APPS) return@LaunchedEffect
+        if (openTasks || openListId != null || openPlanner) navController.openTab(Routes.TODO)
+        if (openListId != null) navController.navigate(Routes.tasks(openListId))
+        if (openPlanner) navController.navigate(Routes.PLANNER)
     }
     // Нижнюю панель показываем только на экранах-вкладках
     val showBottomBar = Tab.entries.any { it.route == currentRoute }
@@ -195,24 +211,33 @@ fun AppNavigation(startRoute: String, pinSet: Boolean, openTasks: Boolean = fals
                 ) {
                     RuleEditScreen(onClose = { navController.popBackStack() })
                 }
-                composable(Routes.FOCUS) { FocusScreen() }
+                composable(Routes.FOCUS) { FocusScreen(onBack = { navController.popBackStack() }) }
                 composable(Routes.STATS) { StatsScreen(onBack = { navController.popBackStack() }) }
                 composable(Routes.TODO) {
                     TodoScreen(
-                        onOpenTasks = { navController.navigate(Routes.TASKS) },
-                        onOpenShopping = { navController.navigate(Routes.SHOPPING) }
+                        onOpenList = { id -> navController.navigate(Routes.tasks(id)) },
+                        onOpenShopping = { navController.navigate(Routes.SHOPPING) },
+                        onOpenFocus = { navController.navigate(Routes.FOCUS) },
+                        onOpenPlanner = { navController.navigate(Routes.PLANNER) }
                     )
                 }
                 composable(Routes.SHOPPING) { ShoppingScreen(onBack = { navController.popBackStack() }) }
-                composable(Routes.TASKS) {
+                composable(Routes.PLANNER) { PlannerScreen(onBack = { navController.popBackStack() }) }
+                composable(
+                    route = Routes.TASKS,
+                    arguments = listOf(navArgument(Routes.ARG_LIST_ID) { type = NavType.LongType })
+                ) {
                     TasksScreen(
                         onBack = { navController.popBackStack() },
-                        onOpenTask = { id -> navController.navigate(Routes.task(id)) }
+                        onOpenTask = { id, listId -> navController.navigate(Routes.task(id, listId)) }
                     )
                 }
                 composable(
                     route = Routes.TASK,
-                    arguments = listOf(navArgument(Routes.ARG_TASK_ID) { type = NavType.LongType })
+                    arguments = listOf(
+                        navArgument(Routes.ARG_TASK_ID) { type = NavType.LongType },
+                        navArgument(Routes.ARG_LIST_ID) { type = NavType.LongType; defaultValue = TaskList.DEFAULT_ID },
+                    )
                 ) {
                     TaskEditScreen(
                         onClose = { navController.popBackStack() },
@@ -245,10 +270,12 @@ fun AppNavigation(startRoute: String, pinSet: Boolean, openTasks: Boolean = fals
                         onBack = { navController.popBackStack() },
                         onOpenPermissions = { navController.navigate(Routes.PERMISSIONS) },
                         onReplayIntro = { navController.navigate(Routes.INTRO) },
-                        onOpenPrivacy = { navController.navigate(Routes.PRIVACY) }
+                        onOpenPrivacy = { navController.navigate(Routes.PRIVACY) },
+                        onOpenBeta = { navController.navigate(Routes.BETA) }
                     )
                 }
                 composable(Routes.PRIVACY) { PrivacyScreen(onBack = { navController.popBackStack() }) }
+                composable(Routes.BETA) { BetaScreen(onBack = { navController.popBackStack() }) }
                 composable(Routes.BANK) { BankScreen(onBack = { navController.popBackStack() }) }
             }
             }

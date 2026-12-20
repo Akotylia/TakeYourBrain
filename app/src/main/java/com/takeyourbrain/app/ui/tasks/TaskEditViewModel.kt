@@ -14,6 +14,7 @@ import com.takeyourbrain.app.R
 import com.takeyourbrain.app.TakeYourBrainApp
 import com.takeyourbrain.app.data.TaskRepository
 import com.takeyourbrain.app.data.db.Task
+import com.takeyourbrain.app.data.db.TaskList
 import com.takeyourbrain.app.data.rule
 import com.takeyourbrain.app.data.withRule
 import com.takeyourbrain.app.domain.ReminderRule
@@ -57,6 +58,8 @@ class TaskEditViewModel(
 ) : ViewModel() {
 
     val taskId: Long = savedStateHandle[Routes.ARG_TASK_ID] ?: 0L
+    /** В какой список кладём новую задачу (у существующей список свой). */
+    private val listId: Long = savedStateHandle[Routes.ARG_LIST_ID] ?: TaskList.DEFAULT_ID
     val isNew: Boolean get() = taskId == 0L
 
     var draft by mutableStateOf(TaskDraft())
@@ -121,7 +124,7 @@ class TaskEditViewModel(
             ReminderKind.WEEKLY -> ReminderRule.Weekly(d.weekDays, d.weekMinute)
             ReminderKind.MONTHLY -> ReminderRule.Monthly(monthDay ?: 1, d.monthMinute)
         }
-        val base = original ?: Task(title = "", createdAt = System.currentTimeMillis())
+        val base = original ?: Task(title = "", createdAt = System.currentTimeMillis(), listId = listId)
         val task = base.copy(title = d.title.trim(), note = d.note.trim()).withRule(rule)
             // Вернули выполненную разовую задачу с новым временем — она снова в работе
             .let { if (it.done && rule != null) it.copy(done = false, doneAt = null) else it }

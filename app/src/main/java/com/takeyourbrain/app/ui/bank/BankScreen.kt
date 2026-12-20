@@ -42,7 +42,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.takeyourbrain.app.R
 import com.takeyourbrain.app.data.db.BankTxReason
-import com.takeyourbrain.app.domain.BankPricing
 import com.takeyourbrain.app.ui.common.AppAlertDialog
 import com.takeyourbrain.app.ui.common.AppCard
 import com.takeyourbrain.app.ui.common.ArrowLoader
@@ -73,8 +72,7 @@ fun BankScreen(onBack: () -> Unit, viewModel: BankViewModel = viewModel(factory 
     val howText = stringResource(
         R.string.bank_how_text,
         formatDuration(state.cap * 60_000L),
-        daysText(state.spendDays),
-        BankPricing.OUTSIDE_ALLOWED
+        daysText(state.spendDays)
     )
 
     Scaffold(
@@ -206,6 +204,7 @@ private fun HistoryRow(item: BankHistoryItem) {
         BankTxReason.SPEND -> stringResource(R.string.bank_tx_spend)
         BankTxReason.REFUND -> stringResource(R.string.bank_tx_refund)
         BankTxReason.EXPIRE -> stringResource(R.string.bank_tx_expire)
+        BankTxReason.BONUS -> stringResource(R.string.bank_tx_bonus)
     }
     val details = when (tx.reason) {
         BankTxReason.EARN_DAILY, BankTxReason.EXPIRE -> what

@@ -50,7 +50,7 @@ private val TourPages = listOf(
     TourPage(R.drawable.ic_lock, R.string.tour_rule_title, R.string.tour_rule_text),
     TourPage(R.drawable.ic_focus, R.string.tour_focus_title, R.string.tour_focus_text),
     TourPage(R.drawable.ic_bank, R.string.tour_bank_title, R.string.tour_bank_text),
-    TourPage(R.drawable.ic_flame, R.string.tour_flame_title, R.string.tour_flame_text),
+    TourPage(R.drawable.ic_tree, R.string.tour_tree_title, R.string.tour_tree_text),
 )
 
 /** Показывает знакомство один раз: когда человек впервые попал на вкладку "Приложения". */

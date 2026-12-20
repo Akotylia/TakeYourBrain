@@ -56,7 +56,7 @@ import com.takeyourbrain.app.ui.common.ArrowLoader
 import com.takeyourbrain.app.ui.common.CardGroupItem
 import com.takeyourbrain.app.ui.common.CardShape
 import com.takeyourbrain.app.ui.common.SearchPill
-import com.takeyourbrain.app.ui.common.StreakDialog
+import com.takeyourbrain.app.ui.common.TreeDialog
 import com.takeyourbrain.app.ui.common.WarningBanner
 import com.takeyourbrain.app.data.AppSort
 import com.takeyourbrain.app.data.db.AppRule
@@ -109,7 +109,7 @@ fun AppsScreen(
         )
     }
 
-    state.celebrateStreak?.let { days -> StreakDialog(days, onDismiss = viewModel::dismissCelebration) }
+    state.celebrateCoins?.let { coins -> TreeDialog(coins, onDismiss = viewModel::dismissCelebration) }
 
     // Каждый раз, когда экран снова виден, обновляем время использования
     LifecycleResumeEffect(Unit) {
@@ -296,10 +296,10 @@ private fun TodayCard(totalMs: Long, blocks: Int, streak: Int, onClick: () -> Un
                 )
                 Text(text = blocks.toString(), style = MaterialTheme.typography.headlineSmall)
             }
-            // Огонёк серии: горит, если есть хоть один день без превышений
+            // Дерево серии: зелёное, если есть хоть один день без превышений
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(start = 16.dp)) {
                 Icon(
-                    painter = painterResource(R.drawable.ic_flame),
+                    painter = painterResource(R.drawable.ic_tree),
                     contentDescription = stringResource(R.string.streak_title),
                     tint = if (streak > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(24.dp)

@@ -5,7 +5,6 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.takeyourbrain.app.data.db.BankDao
-import com.takeyourbrain.app.data.db.BankSession
 import com.takeyourbrain.app.data.db.BankTx
 import com.takeyourbrain.app.data.db.BankTxReason
 import com.takeyourbrain.app.data.db.LimitSnapshot
@@ -28,7 +27,8 @@ private val Context.bankStore by preferencesDataStore(name = "bank")
 /**
  * Банк времени: у каждого приложения с лимитом свой счёт.
  * Сэкономленное за день время начисляется на следующий день ("расчёт" — [settle]),
- * в ночь на понедельник банк сгорает (если так настроено), тратить можно в выбранные дни.
+ * в ночь на понедельник банк сгорает (если так настроено). Тратится сам в дни трат: кончился лимит —
+ * служба продолжает пускать в приложение и записывает, сколько минут ушло ([setSpentToday]).
  */
 class BankRepository(
     private val context: Context,
@@ -46,17 +46,6 @@ class BankRepository(
 
     /** Последние операции для истории. */
     val recentTx: Flow<List<BankTx>> = dao.observeRecent(HISTORY_SIZE)
-
-    /** Идущие сессии "время из банка". */
-    val sessions: Flow<List<BankSession>> = dao.observeSessions()
-
-    /**
-     * Последняя начатая сессия. Служба смотрит и сюда: база сообщает о новой записи
-     * с небольшой задержкой, а приложение открывается сразу.
-     */
-    @Volatile
-    var lastStarted: BankSession? = null
-        private set
 
     fun observeBalance(packageName: String): Flow<Int> = dao.observeBalance(packageName)
 
@@ -141,31 +130,44 @@ class BankRepository(
         dao.upsertSnapshot(LimitSnapshot(packageName, today.toString(), combined))
     }
 
+    /** Сколько минут банка приложение [packageName] уже потратило сегодня. */
+    suspend fun spentToday(packageName: String): Int =
+        -(dao.spendOn(packageName, LocalDate.now().toString())?.amount ?: 0)
+
     /**
-     * Взять [minutes] минут из банка по цене [multiplier] за минуту.
-     * Возвращает false, если минут не хватает.
+     * Сколько всего минут банка есть на сегодня: уже потраченное сегодня + остаток.
+     * Служба пускает в приложение, пока время сверх лимита не превысит это число.
      */
-    suspend fun spend(packageName: String, minutes: Int, multiplier: Int): Boolean = mutex.withLock {
-        settleLocked()
-        val cost = minutes * multiplier
-        if (dao.balance(packageName) < cost) return@withLock false
-        val now = System.currentTimeMillis()
-        dao.insertTx(BankTx(packageName = packageName, time = now, amount = -cost, reason = BankTxReason.SPEND))
-        val session = BankSession(packageName, startedAt = now, endsAt = now + minutes * 60_000L, multiplier = multiplier)
-        lastStarted = session
-        dao.upsertSession(session)
-        true
+    suspend fun todayAllowance(packageName: String): Int {
+        settle()
+        return (dao.balance(packageName) + spentToday(packageName)).coerceAtLeast(0)
     }
 
-    /** Закончить сессию (ушли из приложения): целые неиспользованные минуты возвращаются в банк. */
-    suspend fun endSession(packageName: String, at: Long = System.currentTimeMillis()) = mutex.withLock {
-        val session = dao.session(packageName) ?: lastStarted?.takeIf { it.packageName == packageName } ?: return@withLock
-        dao.deleteSession(packageName)
-        if (lastStarted?.packageName == packageName) lastStarted = null
-        val refund = ((session.endsAt - at).coerceAtLeast(0) / 60_000).toInt() * session.multiplier
-        if (refund > 0) {
-            dao.insertTx(BankTx(packageName = packageName, time = at, amount = refund, reason = BankTxReason.REFUND))
+    /** Записать, что сегодня из банка ушло [minutes] минут (одна запись на приложение и день, обновляется). */
+    suspend fun setSpentToday(packageName: String, minutes: Int) = mutex.withLock {
+        val today = LocalDate.now().toString()
+        val now = System.currentTimeMillis()
+        val existing = dao.spendOn(packageName, today)
+        if (existing == null) {
+            if (minutes > 0) {
+                dao.insertTx(BankTx(packageName = packageName, time = now, amount = -minutes,
+                    reason = BankTxReason.SPEND, day = today))
+            }
+        } else if (-existing.amount != minutes) {
+            dao.updateTx(existing.id, -minutes, now)
         }
+    }
+
+    /** Положить в банк приложения до [minutes] минут (не выше потолка). Возвращает, сколько легло. */
+    suspend fun addBonus(packageName: String, minutes: Int): Int = mutex.withLock {
+        settleLocked()
+        val cap = settingsRepository.bankCap.first()
+        val added = (cap - dao.balance(packageName)).coerceIn(0, minutes)
+        if (added > 0) {
+            dao.insertTx(BankTx(packageName = packageName, time = System.currentTimeMillis(), amount = added,
+                reason = BankTxReason.BONUS))
+        }
+        added
     }
 
     /** Сколько за промежуток [from, to) пришло в банк и сколько из него потрачено (траты минус возвраты). */

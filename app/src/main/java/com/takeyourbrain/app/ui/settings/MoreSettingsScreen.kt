@@ -32,18 +32,19 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.takeyourbrain.app.R
+import com.takeyourbrain.app.domain.Tree
 import com.takeyourbrain.app.notifications.AppSound
 import com.takeyourbrain.app.ui.common.CardShape
 import com.takeyourbrain.app.ui.common.FocusDoneDialog
 import com.takeyourbrain.app.ui.common.SettingsRow
-import com.takeyourbrain.app.ui.common.StreakDialog
+import com.takeyourbrain.app.ui.common.TreeDialog
 import com.takeyourbrain.app.ui.common.clearTopBarColors
 import com.takeyourbrain.app.ui.intro.AppTour
 import com.takeyourbrain.app.widget.StreakWidget
 
 /**
  * "Дополнительно": редкое, что не должно мозолить глаза в Настройках — разрешения и помощник,
- * версия приложения, раздел для разработчика (только в отладочной сборке).
+ * бета-функции, версия приложения, раздел для разработчика (только в отладочной сборке).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -52,6 +53,7 @@ fun MoreSettingsScreen(
     onOpenPermissions: () -> Unit,
     onReplayIntro: () -> Unit,
     onOpenPrivacy: () -> Unit,
+    onOpenBeta: () -> Unit,
     viewModel: SettingsViewModel = viewModel(factory = SettingsViewModel.Factory),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -114,10 +116,18 @@ fun MoreSettingsScreen(
                 )
                 HorizontalDivider(modifier = Modifier.padding(start = 72.dp), color = MaterialTheme.colorScheme.outlineVariant)
                 SettingsRow(
-                    icon = R.drawable.ic_flame,
+                    icon = R.drawable.ic_tree,
                     title = stringResource(R.string.settings_add_widget),
                     subtitle = stringResource(R.string.settings_add_widget_desc),
                     onClick = { StreakWidget.requestPin(context) },
+                    trailing = { Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null) }
+                )
+                HorizontalDivider(modifier = Modifier.padding(start = 72.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                SettingsRow(
+                    icon = R.drawable.ic_beta,
+                    title = stringResource(R.string.beta_title),
+                    subtitle = stringResource(R.string.beta_row_desc),
+                    onClick = onOpenBeta,
                     trailing = { Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null) }
                 )
                 HorizontalDivider(modifier = Modifier.padding(start = 72.dp), color = MaterialTheme.colorScheme.outlineVariant)
@@ -157,7 +167,7 @@ fun MoreSettingsScreen(
                     )
                     HorizontalDivider(modifier = Modifier.padding(start = 72.dp), color = MaterialTheme.colorScheme.outlineVariant)
                     SettingsRow(
-                        icon = R.drawable.ic_flame,
+                        icon = R.drawable.ic_tree,
                         title = stringResource(R.string.settings_preview_streak),
                         onClick = { previewStreak = true }
                     )
@@ -175,6 +185,6 @@ fun MoreSettingsScreen(
         }
     }
     if (showTour) AppTour(onDone = { showTour = false })
-    if (previewStreak) StreakDialog(days = 7, onDismiss = { previewStreak = false })
+    if (previewStreak) TreeDialog(coins = Tree.COINS_PER_TREE, onDismiss = { previewStreak = false })
     if (previewFocus) FocusDoneDialog(taskTitle = null, onDismiss = { previewFocus = false })
 }

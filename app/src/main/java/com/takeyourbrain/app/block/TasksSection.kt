@@ -29,18 +29,26 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.takeyourbrain.app.R
+import com.takeyourbrain.app.data.PlannerRepository
 import com.takeyourbrain.app.data.TaskRepository
 import com.takeyourbrain.app.data.tasksForToday
+import com.takeyourbrain.app.domain.Planner
+import java.time.LocalDate
 
 /**
- * "Вместо этого — 3 задачи": на экране блокировки показываем дела на сегодня из ежедневника
- * и кнопку, которая открывает список задач. Если дел нет — ничего не показываем.
+ * "Вместо этого — 3 дела": на экране блокировки показываем невыполненные дела ежедневника на сегодня
+ * и задачи на сегодня из всех списков, а кнопка открывает "Дела". Если ничего нет — ничего не показываем.
  */
 @Composable
-fun TasksSection(taskRepository: TaskRepository, onOpenTasks: () -> Unit) {
+fun TasksSection(taskRepository: TaskRepository, plannerRepository: PlannerRepository, onOpenTasks: () -> Unit) {
     val tasks by taskRepository.tasks.collectAsStateWithLifecycle(initialValue = emptyList())
-    // Только дела на сегодня: задачи на другие дни здесь не нужны
-    val active = remember(tasks) { tasksForToday(tasks, System.currentTimeMillis()) }
+    val plannerItems by plannerRepository.items.collectAsStateWithLifecycle(initialValue = emptyList())
+    val plannerMarks by plannerRepository.marks.collectAsStateWithLifecycle(initialValue = emptyList())
+    // Только дела на сегодня: сначала рутина из ежедневника, потом задачи
+    val active = remember(tasks, plannerItems, plannerMarks) {
+        val routine = Planner.entriesFor(plannerItems, plannerMarks, LocalDate.now()).filterNot { it.done }.map { it.item.title }
+        routine + tasksForToday(tasks, System.currentTimeMillis()).map { it.title }
+    }
     if (active.isEmpty()) return
 
     Surface(
@@ -59,7 +67,7 @@ fun TasksSection(taskRepository: TaskRepository, onOpenTasks: () -> Unit) {
                     style = MaterialTheme.typography.titleMedium
                 )
             }
-            active.take(MAX_SHOWN).forEach { task ->
+            active.take(MAX_SHOWN).forEach { title ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
                         Modifier
@@ -67,7 +75,7 @@ fun TasksSection(taskRepository: TaskRepository, onOpenTasks: () -> Unit) {
                             .size(6.dp)
                             .background(MaterialTheme.colorScheme.primary, CircleShape)
                     )
-                    Text(task.title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
             FilledTonalButton(onClick = onOpenTasks, modifier = Modifier.fillMaxWidth()) {

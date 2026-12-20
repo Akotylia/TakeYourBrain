@@ -1,33 +1,24 @@
 package com.takeyourbrain.app.domain
 
-/** Сколько минут банка стоит одна минута в заблокированном приложении. */
+/** Расчёты банка времени. С 2.0 банк тратится сам, минута за минуту, — цен ×2/×3 больше нет. */
 object BankPricing {
-    /** Вне окна "разрешено только": 1 минута стоит 2 минуты банка. */
-    const val OUTSIDE_ALLOWED = 2
-
-    /** Внутри окна "заблокировано" (если в настройках разрешено выкупать): 1 минута = 3 минуты банка. */
-    const val INSIDE_BLOCKED = 3
-
-    /** Варианты, сколько минут можно взять из банка за раз. */
-    val SPEND_OPTIONS = listOf(10, 15, 30)
+    /** Итог для приложения: время для проверки лимита и сколько минут банка уже ушло сегодня. */
+    data class AutoSpend(val checkedMs: Long, val spentMinutes: Int)
 
     /**
-     * Цена минуты для всех нарушенных сейчас условий [reasons]: берём самое дорогое.
-     * null — банк здесь не работает (полная блокировка, фокус, запрещённое окно без разрешения выкупа).
+     * Банк тратится сам. За день использовано [usageMs], лимит [limitMs] (null — лимита нет),
+     * в банке на сегодня [bankMinutes]. Лимит "кончается" на лимит + банк, поэтому для проверки
+     * время уменьшаем на весь банк (может стать меньше нуля — так предупреждение "осталось N мин" считается
+     * от лимита + банка). Потрачено — время сверх лимита, начатая минута считается целой.
      */
-    fun multiplier(reasons: List<BlockReason>, insideBlockedBuyable: Boolean): Int? {
-        if (reasons.isEmpty()) return null
-        var result = 1
-        for (reason in reasons) {
-            val price = when (reason) {
-                BlockReason.FullBlock, is BlockReason.FocusMode -> return null
-                is BlockReason.LimitReached -> 1
-                is BlockReason.OutsideAllowed -> OUTSIDE_ALLOWED
-                is BlockReason.InsideBlocked -> if (insideBlockedBuyable) INSIDE_BLOCKED else return null
-            }
-            result = maxOf(result, price)
-        }
-        return result
+    fun autoSpend(usageMs: Long, limitMs: Long?, bankMinutes: Int): AutoSpend {
+        if (limitMs == null || bankMinutes <= 0) return AutoSpend(usageMs, 0)
+        val bankMs = bankMinutes * 60_000L
+        val overMs = (usageMs - limitMs).coerceIn(0L, bankMs)
+        return AutoSpend(
+            checkedMs = usageMs - bankMs,
+            spentMinutes = ((overMs + 59_999) / 60_000).toInt()
+        )
     }
 
     /**

@@ -9,7 +9,7 @@ import com.takeyourbrain.app.domain.DayStatus
 import kotlinx.coroutines.flow.Flow
 
 /**
- * Итог прошедшего дня для серии-"огонька". Храним, потому что Android помнит время использования
+ * Итог прошедшего дня для серии (по ней растёт дерево). Храним, потому что Android помнит время использования
  * только около недели, а серия может быть длиннее.
  */
 @Entity(tableName = "day_results")

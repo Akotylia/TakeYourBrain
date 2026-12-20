@@ -13,7 +13,7 @@
     <!-- Точные будильники для напоминаний (пользователь разрешает сам; без него — неточные) -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <!-- Чёрно-белый экран вместо блокировки (системная коррекция цвета). Обычным приложениям не дают:
-         пользователь выдаёт сам с компьютера (adb shell pm grant ...). Без него лимит блокирует как обычно -->
+         пользователь выдаёт сам: через Shizuku или с компьютера (adb shell pm grant ...). Без него лимит блокирует как обычно -->
     <uses-permission
         android:name="android.permission.WRITE_SECURE_SETTINGS"
         tools:ignore="ProtectedPermissions" />
@@ -96,6 +96,14 @@
             android:name=".tasks.TaskActionReceiver"
             android:exported="false" />
 
+        <!-- Напоминания ежедневника: будильник и кнопка "Готово" в уведомлении -->
+        <receiver
+            android:name=".planner.PlannerAlarmReceiver"
+            android:exported="false" />
+        <receiver
+            android:name=".planner.PlannerActionReceiver"
+            android:exported="false" />
+
         <!-- Будильник на конец режима фокуса -->
         <receiver
             android:name=".focus.FocusEndReceiver"
@@ -119,6 +127,16 @@
                 android:name="android.accessibilityservice"
                 android:resource="@xml/accessibility_service_config" />
         </service>
+
+        <!-- Shizuku (бета "Ч/б режим"): через него приложение один раз выдаёт себе WRITE_SECURE_SETTINGS.
+             Так требует библиотека: exported, не multiprocess, разрешение есть только у системной оболочки -->
+        <provider
+            android:name="rikka.shizuku.ShizukuProvider"
+            android:authorities="${applicationId}.shizuku"
+            android:enabled="true"
+            android:exported="true"
+            android:multiprocess="false"
+            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
     </application>
 
 </manifest>

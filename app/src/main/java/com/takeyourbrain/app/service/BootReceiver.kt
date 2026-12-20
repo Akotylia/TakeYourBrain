@@ -29,6 +29,7 @@ class BootReceiver : BroadcastReceiver() {
                 container.rulesRepository.finishPendingUnblocks()
                 // Напоминания: пропущенные покажем, следующие переставим (в том числе после смены времени)
                 container.taskRepository.rescheduleAll()
+                container.plannerRepository.reschedule()
             } finally {
                 pending.finish()
             }

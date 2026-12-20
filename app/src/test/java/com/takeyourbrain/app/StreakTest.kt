@@ -39,7 +39,7 @@ class StreakTest {
         val days = listOf(CLEAN, BROKEN, CLEAN, NEUTRAL, CLEAN)
         assertEquals(3, Streak.current(days, today = CLEAN)) // сегодня + 2 чистых дня, нейтральный пропущен
         assertEquals(2, Streak.current(days, today = NEUTRAL))
-        assertEquals(0, Streak.current(days, today = BROKEN)) // сегодня нарушили — огонёк погас
+        assertEquals(0, Streak.current(days, today = BROKEN)) // сегодня нарушили — серия прервалась
     }
 
     @Test
@@ -47,21 +47,5 @@ class StreakTest {
         val days = listOf(CLEAN, CLEAN, CLEAN, BROKEN, CLEAN)
         assertEquals(3, Streak.best(days, today = CLEAN))
         assertEquals(4, Streak.best(listOf(CLEAN, CLEAN, NEUTRAL, CLEAN), today = CLEAN))
-    }
-
-    @Test
-    fun milestonesAreCelebratedOnce() {
-        assertEquals(null, Streak.milestoneToCelebrate(current = 6, celebrated = 0))
-        assertEquals(7, Streak.milestoneToCelebrate(current = 7, celebrated = 0))
-        assertEquals(null, Streak.milestoneToCelebrate(current = 8, celebrated = 7)) // уже праздновали
-        assertEquals(30, Streak.milestoneToCelebrate(current = 30, celebrated = 7))
-        assertEquals(30, Streak.milestoneToCelebrate(current = 40, celebrated = 0)) // только самый большой
-    }
-
-    @Test
-    fun brokenStreakAllowsCelebratingAgain() {
-        assertEquals(0, Streak.celebratedAfter(current = 2, celebrated = 7))
-        assertEquals(7, Streak.celebratedAfter(current = 9, celebrated = 7))
-        assertEquals(7, Streak.milestoneToCelebrate(current = 7, Streak.celebratedAfter(current = 7, celebrated = 30)))
     }
 }

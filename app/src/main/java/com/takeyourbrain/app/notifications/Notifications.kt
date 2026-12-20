@@ -13,10 +13,13 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.takeyourbrain.app.MainActivity
 import com.takeyourbrain.app.R
+import com.takeyourbrain.app.data.db.PlannerItem
 import com.takeyourbrain.app.data.db.Task
+import com.takeyourbrain.app.planner.PlannerActionReceiver
 import com.takeyourbrain.app.tasks.TaskActionReceiver
 import com.takeyourbrain.app.ui.common.formatTimeOfDay
 import java.time.Instant
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
 
@@ -31,6 +34,8 @@ object Notifications {
     private const val FOCUS_ID = 2
     private const val FOCUS_FINISHED_ID = 3
     private const val TASK_ID_BASE = 10_000 // уведомления задач: 10000 + номер задачи
+    private const val PLANNER_TAG = "planner" // уведомления ежедневника: свой тег, номер — id дела
+    private const val PLANNER_REQUEST_BASE = 1_000_000 // requestCode, чтобы не совпасть с задачами
 
     /**
      * Контекст с языком, выбранным в приложении (Настройки → Язык). Контекст приложения и служб
@@ -160,7 +165,7 @@ object Notifications {
             context,
             task.id.toInt(),
             Intent(context, MainActivity::class.java)
-                .putExtra(MainActivity.EXTRA_OPEN_TASKS, true)
+                .putExtra(MainActivity.EXTRA_OPEN_LIST, task.listId)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
@@ -181,6 +186,44 @@ object Notifications {
 
     fun cancelTask(context: Context, taskId: Long) {
         NotificationManagerCompat.from(context).cancel(TASK_ID_BASE + taskId.toInt())
+    }
+
+    /** Напоминание ежедневника: название дела и кнопка "Готово" (отметить на сегодня). */
+    fun showPlanner(context: Context, item: PlannerItem) {
+        if (context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
+        val strings = localized(context)
+        val requestCode = PLANNER_REQUEST_BASE + item.id.toInt()
+        val open = PendingIntent.getActivity(
+            context,
+            requestCode,
+            Intent(context, MainActivity::class.java)
+                .putExtra(MainActivity.EXTRA_OPEN_PLANNER, true)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+        val done = PendingIntent.getBroadcast(
+            context,
+            requestCode,
+            Intent(context, PlannerActionReceiver::class.java).putExtra(PlannerActionReceiver.EXTRA_ITEM_ID, item.id),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+        val text = item.minuteOfDay
+            ?.let { strings.getString(R.string.planner_notification_at, formatTimeOfDay(context, LocalDate.now().atTime(it / 60, it % 60))) }
+            ?: strings.getString(R.string.planner_notification_text)
+        val notification = NotificationCompat.Builder(context, CHANNEL_REMINDERS)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(item.title)
+            .setContentText(text)
+            .setAutoCancel(true)
+            .setContentIntent(open)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .addAction(0, strings.getString(R.string.task_action_done), done)
+            .build()
+        NotificationManagerCompat.from(context).notify(PLANNER_TAG, item.id.toInt(), notification)
+    }
+
+    fun cancelPlanner(context: Context, itemId: Long) {
+        NotificationManagerCompat.from(context).cancel(PLANNER_TAG, itemId.toInt())
     }
 
     /** Кнопка уведомления задачи. У каждой задачи и кнопки свой requestCode, чтобы они не путались. */

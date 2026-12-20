@@ -15,10 +15,25 @@ import kotlinx.coroutines.flow.Flow
 enum class ReminderType { NONE, ONCE, INTERVAL, WEEKLY, MONTHLY }
 
 /**
+ * Список задач — плитка на вкладке "Дела". Название любое ("Заметки по игре", "Гардероб").
+ * Первый список ([DEFAULT_ID]) создаётся сам; пока его не переименовали, имя пустое и на экране он "Задачи".
+ */
+@Entity(tableName = "task_lists")
+data class TaskList(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val createdAt: Long,
+) {
+    companion object {
+        const val DEFAULT_ID = 1L
+    }
+}
+
+/**
  * Задача ежедневника. Правило напоминания хранится в отдельных колонках (какие нужны — зависит от типа).
  * Время — в миллисекундах (как System.currentTimeMillis).
  */
-@Entity(tableName = "tasks", indices = [Index("nextFireAt")])
+@Entity(tableName = "tasks", indices = [Index("nextFireAt"), Index("listId")])
 data class Task(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val title: String,
@@ -43,6 +58,8 @@ data class Task(
     val nextFireAt: Long? = null,    // когда прозвонит будильник (с тихими часами и "отложить")
     // Место в списке (меньше — выше). Пользователь меняет его, перетаскивая задачу
     @ColumnInfo(defaultValue = "0") val position: Int = 0,
+    // В каком списке задача (task_lists.id). Задачи до версии 2.0 — в первом списке
+    @ColumnInfo(defaultValue = "1") val listId: Long = TaskList.DEFAULT_ID,
 )
 
 @Dao
@@ -66,9 +83,9 @@ interface TaskDao {
     @Update
     suspend fun update(task: Task)
 
-    /** Самое верхнее место среди задач (новая задача встаёт выше него). */
-    @Query("SELECT COALESCE(MIN(position), 0) FROM tasks")
-    suspend fun minPosition(): Int
+    /** Самое верхнее место в списке (новая задача встаёт выше него). */
+    @Query("SELECT COALESCE(MIN(position), 0) FROM tasks WHERE listId = :listId")
+    suspend fun minPosition(listId: Long): Int
 
     @Query("UPDATE tasks SET position = :position WHERE id = :id")
     suspend fun setPosition(id: Long, position: Int)
@@ -82,6 +99,36 @@ interface TaskDao {
     @Query("DELETE FROM tasks WHERE id = :id")
     suspend fun delete(id: Long)
 
-    @Query("DELETE FROM tasks WHERE done = 1")
-    suspend fun deleteDone()
+    @Query("DELETE FROM tasks WHERE done = 1 AND listId = :listId")
+    suspend fun deleteDone(listId: Long)
+
+    // Списки задач
+
+    @Query("SELECT * FROM task_lists ORDER BY id")
+    fun observeLists(): Flow<List<TaskList>>
+
+    @Query("SELECT * FROM task_lists WHERE id = :id")
+    suspend fun getList(id: Long): TaskList?
+
+    @Insert
+    suspend fun insertList(list: TaskList): Long
+
+    @Query("UPDATE task_lists SET name = :name WHERE id = :id")
+    suspend fun renameList(id: Long, name: String)
+
+    @Query("SELECT id FROM tasks WHERE listId = :listId")
+    suspend fun taskIdsInList(listId: Long): List<Long>
+
+    @Query("DELETE FROM tasks WHERE listId = :listId")
+    suspend fun deleteTasksInList(listId: Long)
+
+    @Query("DELETE FROM task_lists WHERE id = :id")
+    suspend fun deleteListRow(id: Long)
+
+    /** Удалить список вместе со всеми его задачами. */
+    @Transaction
+    suspend fun deleteList(id: Long) {
+        deleteTasksInList(id)
+        deleteListRow(id)
+    }
 }

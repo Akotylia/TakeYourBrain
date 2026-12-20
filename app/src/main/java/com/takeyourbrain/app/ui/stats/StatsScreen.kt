@@ -180,13 +180,13 @@ fun StatsScreen(onBack: () -> Unit, viewModel: StatsViewModel = viewModel(factor
     }
 }
 
-/** Итоги недели: огонёк серии, сэкономленное время, банк. */
+/** Итоги недели: серия (дерево), сэкономленное время, банк. */
 @Composable
 private fun WeekSummaryCard(summary: WeekSummary) {
     StatsCard(title = stringResource(R.string.stats_week_results)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(
-                painter = painterResource(R.drawable.ic_flame),
+                painter = painterResource(R.drawable.ic_tree),
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(28.dp)

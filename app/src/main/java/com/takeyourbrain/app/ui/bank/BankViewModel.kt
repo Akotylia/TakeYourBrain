@@ -64,13 +64,15 @@ class BankViewModel(
                     .filter { it.rule.weekdayLimitMinutes != null || it.rule.weekendLimitMinutes != null }
                     .map { it.rule.packageName }
                 val packages = (withLimit + balances.filterValues { it != 0 }.keys).distinct()
-                val accounts = packages.map { pkg ->
-                    val app = appsRepository.getApp(pkg)
-                    BankAccount(pkg, app?.label ?: pkg, app?.icon, balances[pkg] ?: 0)
+                // Удалённые с телефона приложения не показываем (их счёт вернётся, если приложение поставить снова)
+                val accounts = packages.mapNotNull { pkg ->
+                    val app = appsRepository.getApp(pkg) ?: return@mapNotNull null
+                    BankAccount(pkg, app.label, app.icon, balances[pkg] ?: 0)
                 }.sortedWith(compareByDescending<BankAccount> { it.balance }.thenBy { it.label.lowercase() })
                 val labels = accounts.associate { it.packageName to it.label }
-                val items = history.map { tx ->
-                    BankHistoryItem(tx, labels[tx.packageName] ?: appsRepository.getApp(tx.packageName)?.label ?: tx.packageName)
+                val items = history.mapNotNull { tx ->
+                    val label = labels[tx.packageName] ?: appsRepository.getApp(tx.packageName)?.label
+                    label?.let { BankHistoryItem(tx, it) }
                 }
                 accounts to items
             }.collect { (accounts, items) ->

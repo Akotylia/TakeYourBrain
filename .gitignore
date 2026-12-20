@@ -17,3 +17,6 @@ local.properties
 /signing/
 *.jks
 *.keystore
+
+# Прошлые версии: APK только на диске
+/releases/**/*.apk

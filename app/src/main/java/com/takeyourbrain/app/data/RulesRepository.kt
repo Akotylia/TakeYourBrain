@@ -8,6 +8,7 @@ import com.takeyourbrain.app.data.db.ScheduleInterval
 import com.takeyourbrain.app.data.db.ScheduleMode
 import com.takeyourbrain.app.service.UnblockAlarm
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 /** Работа с правилами блокировки. */
@@ -59,6 +60,16 @@ class RulesRepository(
             bankRepository.recordRuleChange(packageName, old, null)
             dao.deleteRule(packageName)
         }
+    }
+
+    /**
+     * Выключили бету "Ч/б режим": во всех правилах он выключается, лимит и расписание снова блокируют.
+     * Это строже, поэтому PIN не нужен.
+     */
+    suspend fun turnOffGrayscaleEverywhere() {
+        dao.observeAll().first()
+            .filter { it.rule.grayscaleMode }
+            .forEach { saveRule(it.rule.copy(grayscaleMode = false), it.intervals) }
     }
 
     /** Передумали снимать полную блокировку. */

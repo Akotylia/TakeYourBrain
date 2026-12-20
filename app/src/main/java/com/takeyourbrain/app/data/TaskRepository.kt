@@ -4,6 +4,7 @@ import android.content.Context
 import com.takeyourbrain.app.data.db.ReminderType
 import com.takeyourbrain.app.data.db.Task
 import com.takeyourbrain.app.data.db.TaskDao
+import com.takeyourbrain.app.data.db.TaskList
 import com.takeyourbrain.app.data.db.daysFromMask
 import com.takeyourbrain.app.data.db.daysToMask
 import com.takeyourbrain.app.domain.QuietHours
@@ -34,6 +35,25 @@ class TaskRepository(
 
     val tasks: Flow<List<Task>> = dao.observeAll()
 
+    /** Списки задач (плитки на вкладке "Дела"). */
+    val lists: Flow<List<TaskList>> = dao.observeLists()
+
+    suspend fun getList(id: Long): TaskList? = dao.getList(id)
+
+    /** Новый список. Возвращает его id. */
+    suspend fun createList(name: String): Long =
+        dao.insertList(TaskList(name = name.trim(), createdAt = System.currentTimeMillis()))
+
+    suspend fun renameList(id: Long, name: String) = dao.renameList(id, name.trim())
+
+    /** Удалить список и все его задачи (их уведомления и будильник тоже убираем). */
+    suspend fun deleteList(id: Long) = mutex.withLock {
+        val ids = dao.taskIdsInList(id)
+        dao.deleteList(id)
+        ids.forEach { Notifications.cancelTask(context, it) }
+        scheduleLocked()
+    }
+
     suspend fun get(id: Long): Task? = dao.get(id)
 
     /** Сохранить задачу (новую — id 0). Расписание напоминаний считается заново. Возвращает id. */
@@ -45,7 +65,7 @@ class TaskRepository(
             settingsRepository.quietHours.first(),
         )
         // Новая задача встаёт в самый верх списка
-        val id = if (task.id == 0L) dao.insert(prepared.copy(position = dao.minPosition() - 1))
+        val id = if (task.id == 0L) dao.insert(prepared.copy(position = dao.minPosition(task.listId) - 1))
         else prepared.id.also { dao.update(prepared) }
         Notifications.cancelTask(context, id)
         scheduleLocked()
@@ -58,7 +78,7 @@ class TaskRepository(
         scheduleLocked()
     }
 
-    suspend fun deleteDone() = mutex.withLock { dao.deleteDone() }
+    suspend fun deleteDone(listId: Long) = mutex.withLock { dao.deleteDone(listId) }
 
     /** Сохранить порядок задач, как его выстроил пользователь (id сверху вниз). */
     suspend fun reorder(ids: List<Long>) = mutex.withLock { dao.reorder(ids) }
