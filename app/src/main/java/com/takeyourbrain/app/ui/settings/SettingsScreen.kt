@@ -90,7 +90,6 @@ fun SettingsScreen(
     // Изменение настройки, которое выполнится после ввода PIN (null — окно PIN закрыто)
     var pendingChange by remember { mutableStateOf<(() -> Unit)?>(null) }
     var askPinForChange by remember { mutableStateOf(false) }
-    var showSpendDays by remember { mutableStateOf(false) }
     var showName by remember { mutableStateOf(false) }
 
     // После возврата из системных настроек обновляем статус батареи и разрешений
@@ -200,13 +199,6 @@ fun SettingsScreen(
                     onChange = { cap -> if (cap != state.bankCap) pendingChange = { viewModel.setBankCap(cap) } }
                 )
                 RowDivider()
-                SettingsRow(
-                    icon = R.drawable.ic_week,
-                    title = stringResource(R.string.settings_bank_spend_days),
-                    onClick = { showSpendDays = true },
-                    trailing = { ValueText(daysText(state.bankSpendDays)) }
-                )
-                RowDivider()
                 SwitchRow(
                     R.drawable.ic_repeat, R.string.settings_bank_weekly_reset,
                     R.string.settings_bank_weekly_reset_desc, state.bankWeeklyReset
@@ -272,16 +264,6 @@ fun SettingsScreen(
                 pendingChange = null
             },
             onDismiss = { pendingChange = null }
-        )
-    }
-    if (showSpendDays) {
-        SpendDaysDialog(
-            initial = state.bankSpendDays,
-            onConfirm = { days ->
-                showSpendDays = false
-                if (days != state.bankSpendDays) pendingChange = { viewModel.setBankSpendDays(days) }
-            },
-            onDismiss = { showSpendDays = false }
         )
     }
     if (askPinForChange) {
@@ -481,36 +463,5 @@ private fun NameDialog(initial: String, onSave: (String) -> Unit, onDismiss: () 
         },
         confirmButton = { TextButton(onClick = { onSave(name) }) { Text(stringResource(R.string.dialog_save)) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.dialog_cancel)) } }
-    )
-}
-
-/** Выбор дней, в которые можно тратить банк. */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun SpendDaysDialog(initial: Set<DayOfWeek>, onConfirm: (Set<DayOfWeek>) -> Unit, onDismiss: () -> Unit) {
-    var days by remember { mutableStateOf(initial) }
-    val locale = LocalConfiguration.current.locales[0]
-    AppAlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.settings_bank_spend_days)) },
-        text = {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                DayOfWeek.entries.forEach { day ->
-                    val selected = day in days
-                    FilterChip(
-                        selected = selected,
-                        onClick = { days = if (selected) days - day else days + day },
-                        label = { Text(day.getDisplayName(TextStyle.SHORT, locale).replaceFirstChar { it.titlecase(locale) }) }
-                    )
-                }
-            }
-        },
-        confirmButton = {
-            // Пустой набор означает "никогда" — это допустимо (банк только копится)
-            TextButton(onClick = { onConfirm(days) }) { Text(stringResource(R.string.dialog_save)) }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.dialog_cancel)) }
-        }
     )
 }

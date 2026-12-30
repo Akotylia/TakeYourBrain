@@ -18,6 +18,16 @@ class StreakTest {
         assertEquals(CLEAN, status)
     }
 
+    /** День обновления до 2.1: превышение прощаем, но взятый пропуск — нет. */
+    @Test
+    fun updateDayIsForgiven() {
+        val usage = mapOf("yt" to 90 * min)
+        assertEquals(NEUTRAL, Streak.dayStatus(true, mapOf("yt" to 45), usage, emptyMap(), passes = 0, forgiveOver = true))
+        assertEquals(BROKEN, Streak.dayStatus(true, mapOf("yt" to 45), usage, emptyMap(), passes = 1, forgiveOver = true))
+        // Банк сегодня потрачен весь, до последней минуты — день чистый и без прощения
+        assertEquals(CLEAN, Streak.dayStatus(true, mapOf("yt" to 45), usage, mapOf("yt" to 45), passes = 0))
+    }
+
     @Test
     fun overLimitBreaks_butBankTimeIsAllowed() {
         val usage = mapOf("yt" to 60 * min)

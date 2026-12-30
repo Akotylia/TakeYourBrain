@@ -19,6 +19,7 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -47,11 +48,15 @@ import com.takeyourbrain.app.ui.common.AppCard
 import com.takeyourbrain.app.ui.common.ArrowLoader
 import com.takeyourbrain.app.ui.common.BrainTank
 import com.takeyourbrain.app.ui.common.CardGroupItem
+import com.takeyourbrain.app.ui.common.SettingsRow
 import com.takeyourbrain.app.ui.common.clearTopBarColors
 import com.takeyourbrain.app.ui.common.daysText
 import com.takeyourbrain.app.ui.common.formatDuration
 import com.takeyourbrain.app.ui.common.formatMinutes
 import com.takeyourbrain.app.ui.common.formatTimeOfDay
+import com.takeyourbrain.app.ui.navigation.LocalBottomBarSpace
+import com.takeyourbrain.app.ui.pin.PinDialog
+import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -60,20 +65,20 @@ import java.time.format.TextStyle
 import kotlin.math.abs
 
 /**
- * Банк времени. Сверху — мозг из логотипа, который наливается по мере накопления (полный — потолок).
+ * Вкладка "Банк". Сверху — мозг из логотипа, который наливается по мере накопления (полный — потолок).
+ * Ниже — в какие дни можно тратить и счета приложений: переключатель включает банк на сегодня.
  * "Как это работает" видно только при первом открытии, потом — за кнопкой "ⓘ". История — по раскрытию.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun BankScreen(onBack: () -> Unit, viewModel: BankViewModel = viewModel(factory = BankViewModel.Factory)) {
+fun BankScreen(viewModel: BankViewModel = viewModel(factory = BankViewModel.Factory)) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     var showHow by remember { mutableStateOf(false) }
+    var showDays by remember { mutableStateOf(false) }
+    var newDays by remember { mutableStateOf<Set<DayOfWeek>?>(null) } // выбранные дни ждут ввода PIN
+    val todayIsSpendDay = LocalDate.now().dayOfWeek in state.spendDays
     var historyOpen by rememberSaveable { mutableStateOf(false) }
-    val howText = stringResource(
-        R.string.bank_how_text,
-        formatDuration(state.cap * 60_000L),
-        daysText(state.spendDays)
-    )
+    val howText = stringResource(R.string.bank_how_text, formatDuration(state.cap * 60_000L))
 
     Scaffold(
         containerColor = Color.Transparent,
@@ -81,11 +86,6 @@ fun BankScreen(onBack: () -> Unit, viewModel: BankViewModel = viewModel(factory 
             TopAppBar(
                 colors = clearTopBarColors(),
                 title = { Text(stringResource(R.string.bank_title)) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(painterResource(R.drawable.ic_arrow_back), stringResource(R.string.back))
-                    }
-                },
                 actions = {
                     // "ⓘ" — объяснение ещё раз, когда оно уже не на экране
                     if (!state.showIntro) {
@@ -103,7 +103,7 @@ fun BankScreen(onBack: () -> Unit, viewModel: BankViewModel = viewModel(factory 
         }
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(bottom = 24.dp)
+            contentPadding = PaddingValues(bottom = 24.dp + LocalBottomBarSpace.current)
         ) {
             if (state.showIntro) {
                 item {
@@ -131,7 +131,26 @@ fun BankScreen(onBack: () -> Unit, viewModel: BankViewModel = viewModel(factory 
                 }
             }
 
+            item {
+                // В какие дни банк можно включать
+                CardGroupItem(first = true, last = true) {
+                    SettingsRow(
+                        icon = R.drawable.ic_week,
+                        title = stringResource(R.string.bank_spend_days),
+                        subtitle = when (state.spendDays.size) {
+                            7 -> stringResource(R.string.bank_days_all)
+                            else -> daysText(state.spendDays)
+                        },
+                        onClick = { showDays = true },
+                        trailing = { Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null) }
+                    )
+                }
+            }
+
             item { SectionTitle(stringResource(R.string.bank_accounts)) }
+            if (state.accounts.isNotEmpty()) {
+                item { EmptyText(stringResource(if (todayIsSpendDay) R.string.bank_switch_hint else R.string.bank_not_today)) }
+            }
             if (state.accounts.isEmpty()) {
                 item { EmptyText(stringResource(R.string.bank_no_accounts)) }
             }
@@ -144,11 +163,20 @@ fun BankScreen(onBack: () -> Unit, viewModel: BankViewModel = viewModel(factory 
                                 Image(remember(it) { it.asImageBitmap() }, contentDescription = null, modifier = Modifier.size(40.dp))
                             }
                         },
-                        trailingContent = {
+                        supportingContent = {
                             Text(
                                 text = formatMinutes(account.balance),
                                 style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.primary
+                            )
+                        },
+                        trailingContent = {
+                            // Включить банк на сегодня: после лимита время пойдёт отсюда
+                            val canOpen = todayIsSpendDay && account.usable && account.balance > 0
+                            Switch(
+                                checked = account.opened && canOpen,
+                                onCheckedChange = { on -> viewModel.setOpened(account.packageName, on) },
+                                enabled = canOpen
                             )
                         },
                         colors = ListItemDefaults.colors(containerColor = Color.Transparent)
@@ -179,6 +207,28 @@ fun BankScreen(onBack: () -> Unit, viewModel: BankViewModel = viewModel(factory 
                 }
             }
         }
+    }
+
+    if (showDays) {
+        SpendDaysDialog(
+            initial = state.spendDays,
+            onConfirm = { days ->
+                showDays = false
+                if (days != state.spendDays) newDays = days
+            },
+            onDismiss = { showDays = false }
+        )
+    }
+    newDays?.let { days ->
+        PinDialog(
+            title = R.string.pin_enter_to_change_setting,
+            onCheck = viewModel::checkPin,
+            onSuccess = {
+                viewModel.setSpendDays(days)
+                newDays = null
+            },
+            onDismiss = { newDays = null }
+        )
     }
 
     if (showHow) {

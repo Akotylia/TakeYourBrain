@@ -126,6 +126,17 @@ fun BlockScreen(
                 style = MaterialTheme.typography.titleMedium,
                 textAlign = TextAlign.Center
             )
+            // Кончился только лимит — можно взять время из банка (расписание банк не пробивает).
+            // Кнопка выше списка дел: иначе она уходит за нижний край экрана
+            if (info.onlyLimit) {
+                Spacer(Modifier.height(16.dp))
+                BankSection(
+                    packageName = info.packageName,
+                    bankRepository = container.bankRepository,
+                    settingsRepository = container.settingsRepository,
+                    onOpenApp = onOpenApp
+                )
+            }
             Spacer(Modifier.height(16.dp))
             Text(
                 text = stringResource(R.string.block_calm_message),
@@ -142,15 +153,6 @@ fun BlockScreen(
             Spacer(Modifier.height(24.dp))
             Button(onClick = onGoHome, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.block_go_home))
-            }
-            // Банк тратится сам; если лимит всё же кончился — объясняем почему
-            if (info.decision.reason is BlockReason.LimitReached) {
-                Spacer(Modifier.height(24.dp))
-                BankSection(
-                    packageName = info.packageName,
-                    bankRepository = container.bankRepository,
-                    settingsRepository = container.settingsRepository
-                )
             }
             // В фокусе и при полной блокировке пропуски не действуют
             val reason = info.decision.reason

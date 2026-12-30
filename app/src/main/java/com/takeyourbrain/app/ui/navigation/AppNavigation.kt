@@ -59,11 +59,11 @@ object Routes {
     // Вкладки
     const val APPS = "apps"
     const val TODO = "todo"     // "Дела": плитки — списки задач, покупки, фокус
-    const val PROFILE = "profile" // дерево и монеты, банк, статистика, настройки
+    const val BANK = "bank"     // банк времени
+    const val PROFILE = "profile" // дерево и монеты, статистика, настройки
 
     // Экраны внутри вкладок
     const val STATS = "stats"   // открывается карточкой "Сегодня" на вкладке "Приложения" и из профиля
-    const val BANK = "bank"           // из профиля
     const val SETTINGS = "settings"   // из профиля
     const val SETTINGS_MORE = "settings_more" // Настройки → Дополнительно
     const val PRIVACY = "privacy"     // политика конфиденциальности
@@ -90,6 +90,7 @@ object Routes {
 private enum class Tab(val route: String, @param:StringRes val label: Int, @param:DrawableRes val icon: Int) {
     APPS(Routes.APPS, R.string.nav_apps, R.drawable.ic_apps),
     TODO(Routes.TODO, R.string.nav_todo, R.drawable.ic_todo),
+    BANK(Routes.BANK, R.string.nav_bank, R.drawable.ic_bank),
     PROFILE(Routes.PROFILE, R.string.nav_profile, R.drawable.ic_profile),
 }
 
@@ -252,7 +253,6 @@ fun AppNavigation(
                 }
                 composable(Routes.PROFILE) {
                     ProfileScreen(
-                        onOpenBank = { navController.navigate(Routes.BANK) },
                         onOpenStats = { navController.navigate(Routes.STATS) },
                         onOpenSettings = { navController.navigate(Routes.SETTINGS) }
                     )
@@ -276,7 +276,7 @@ fun AppNavigation(
                 }
                 composable(Routes.PRIVACY) { PrivacyScreen(onBack = { navController.popBackStack() }) }
                 composable(Routes.BETA) { BetaScreen(onBack = { navController.popBackStack() }) }
-                composable(Routes.BANK) { BankScreen(onBack = { navController.popBackStack() }) }
+                composable(Routes.BANK) { BankScreen() }
             }
             }
         }

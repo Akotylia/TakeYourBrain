@@ -43,11 +43,10 @@ import com.takeyourbrain.app.ui.common.clearTopBarColors
 import com.takeyourbrain.app.ui.common.formatMinutes
 import com.takeyourbrain.app.ui.navigation.LocalBottomBarSpace
 
-/** Вкладка "Профиль": дерево и монеты сверху, ниже — банк, статистика, настройки. */
+/** Вкладка "Профиль": дерево и монеты сверху, ниже — статистика и настройки. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProfileScreen(
-    onOpenBank: () -> Unit,
     onOpenStats: () -> Unit,
     onOpenSettings: () -> Unit,
     viewModel: ProfileViewModel = viewModel(factory = ProfileViewModel.Factory),
@@ -100,12 +99,6 @@ fun ProfileScreen(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(vertical = 8.dp)) {
-                    ProfileRow(
-                        icon = R.drawable.ic_bank,
-                        title = stringResource(R.string.bank_title),
-                        subtitle = stringResource(R.string.profile_bank_desc, formatMinutes(state.bankTotal)),
-                        onClick = onOpenBank
-                    )
                     ProfileRow(
                         icon = R.drawable.ic_stats,
                         title = stringResource(R.string.nav_stats),

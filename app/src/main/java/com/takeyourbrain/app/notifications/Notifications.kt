@@ -16,6 +16,7 @@ import com.takeyourbrain.app.R
 import com.takeyourbrain.app.data.db.PlannerItem
 import com.takeyourbrain.app.data.db.Task
 import com.takeyourbrain.app.planner.PlannerActionReceiver
+import com.takeyourbrain.app.service.BankOpenReceiver
 import com.takeyourbrain.app.tasks.TaskActionReceiver
 import com.takeyourbrain.app.ui.common.formatTimeOfDay
 import java.time.Instant
@@ -142,8 +143,11 @@ object Notifications {
         NotificationManagerCompat.from(context).notify("unblocked:$packageName".hashCode(), notification)
     }
 
-    /** Показать предупреждение "скоро блокировка". [id] — чтобы одинаковые не дублировались. */
-    fun showWarning(context: Context, id: Int, title: String, text: String) {
+    /**
+     * Показать предупреждение "скоро блокировка". [id] — чтобы одинаковые не дублировались.
+     * [bankPackage] — добавить кнопку "Использовать время из банка" для этого приложения.
+     */
+    fun showWarning(context: Context, id: Int, title: String, text: String, bankPackage: String? = null) {
         if (context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
         val notification = NotificationCompat.Builder(context, CHANNEL_WARNINGS)
             .setSmallIcon(R.drawable.ic_notification)
@@ -152,8 +156,17 @@ object Notifications {
             .setAutoCancel(true)
             .setContentIntent(openAppIntent(context))
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .apply {
+                if (bankPackage != null) {
+                    addAction(0, localized(context).getString(R.string.bank_use_action), BankOpenReceiver.intent(context, bankPackage, id))
+                }
+            }
             .build()
         NotificationManagerCompat.from(context).notify(id, notification)
+    }
+
+    fun cancelWarning(context: Context, id: Int) {
+        NotificationManagerCompat.from(context).cancel(id)
     }
 
     /** Напоминание о задаче с кнопками "Готово", "+10 мин", "+1 ч". */

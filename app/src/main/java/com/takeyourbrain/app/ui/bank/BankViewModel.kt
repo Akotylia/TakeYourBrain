@@ -9,6 +9,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.takeyourbrain.app.TakeYourBrainApp
 import com.takeyourbrain.app.data.AppsRepository
 import com.takeyourbrain.app.data.BankRepository
+import com.takeyourbrain.app.data.PinRepository
 import com.takeyourbrain.app.data.RulesRepository
 import com.takeyourbrain.app.data.SettingsRepository
 import com.takeyourbrain.app.data.db.BankTx
@@ -27,6 +28,8 @@ data class BankAccount(
     val label: String,
     val icon: Bitmap?,
     val balance: Int,
+    val usable: Boolean, // у правила есть экран блокировки по лимиту (не "Ч/б режим" и не полная блокировка)
+    val opened: Boolean, // банк включён на сегодня
 )
 
 /** Операция в истории с названием приложения. */
@@ -49,6 +52,7 @@ class BankViewModel(
     private val rulesRepository: RulesRepository,
     private val appsRepository: AppsRepository,
     private val settingsRepository: SettingsRepository,
+    private val pinRepository: PinRepository,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(BankUiState())
@@ -58,7 +62,9 @@ class BankViewModel(
         viewModelScope.launch {
             // Сначала начисляем всё, что накопилось за прошедшие дни
             bankRepository.settle()
-            combine(bankRepository.balances, bankRepository.recentTx, rulesRepository.rules) { balances, history, rules ->
+            combine(
+                bankRepository.balances, bankRepository.recentTx, rulesRepository.rules, bankRepository.openedToday
+            ) { balances, history, rules, opened ->
                 // Счета: приложения с лимитом и те, у кого остались минуты
                 val withLimit = rules.values
                     .filter { it.rule.weekdayLimitMinutes != null || it.rule.weekendLimitMinutes != null }
@@ -67,7 +73,12 @@ class BankViewModel(
                 // Удалённые с телефона приложения не показываем (их счёт вернётся, если приложение поставить снова)
                 val accounts = packages.mapNotNull { pkg ->
                     val app = appsRepository.getApp(pkg) ?: return@mapNotNull null
-                    BankAccount(pkg, app.label, app.icon, balances[pkg] ?: 0)
+                    val rule = rules[pkg]?.rule
+                    BankAccount(
+                        pkg, app.label, app.icon, balances[pkg] ?: 0,
+                        usable = rule != null && !rule.grayscaleMode && !rule.fullBlock,
+                        opened = pkg in opened
+                    )
                 }.sortedWith(compareByDescending<BankAccount> { it.balance }.thenBy { it.label.lowercase() })
                 val labels = accounts.associate { it.packageName to it.label }
                 val items = history.mapNotNull { tx ->
@@ -94,11 +105,25 @@ class BankViewModel(
         }
     }
 
+    /** Включить или выключить банк приложения на сегодня. PIN не нужен: это честно накопленное время. */
+    fun setOpened(packageName: String, on: Boolean) {
+        viewModelScope.launch {
+            if (on) bankRepository.openForToday(packageName) else bankRepository.closeForToday(packageName)
+        }
+    }
+
+    /** Дни трат меняем только после PIN: они влияют на силу защиты. */
+    fun setSpendDays(days: Set<DayOfWeek>) {
+        viewModelScope.launch { settingsRepository.setBankSpendDays(days) }
+    }
+
+    suspend fun checkPin(pin: String) = pinRepository.check(pin)
+
     companion object {
         val Factory = viewModelFactory {
             initializer {
                 val c = (this[APPLICATION_KEY] as TakeYourBrainApp).container
-                BankViewModel(c.bankRepository, c.rulesRepository, c.appsRepository, c.settingsRepository)
+                BankViewModel(c.bankRepository, c.rulesRepository, c.appsRepository, c.settingsRepository, c.pinRepository)
             }
         }
     }

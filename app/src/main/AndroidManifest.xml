@@ -96,6 +96,11 @@
             android:name=".tasks.TaskActionReceiver"
             android:exported="false" />
 
+        <!-- Кнопка "Использовать время из банка" в предупреждении о лимите -->
+        <receiver
+            android:name=".service.BankOpenReceiver"
+            android:exported="false" />
+
         <!-- Напоминания ежедневника: будильник и кнопка "Готово" в уведомлении -->
         <receiver
             android:name=".planner.PlannerAlarmReceiver"

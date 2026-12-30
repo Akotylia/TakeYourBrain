@@ -13,6 +13,7 @@ import com.takeyourbrain.app.data.db.RuleWithIntervals
 import com.takeyourbrain.app.domain.BankPricing
 import com.takeyourbrain.app.domain.RuleEvaluator
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
@@ -27,8 +28,9 @@ private val Context.bankStore by preferencesDataStore(name = "bank")
 /**
  * Банк времени: у каждого приложения с лимитом свой счёт.
  * Сэкономленное за день время начисляется на следующий день ("расчёт" — [settle]),
- * в ночь на понедельник банк сгорает (если так настроено). Тратится сам в дни трат: кончился лимит —
- * служба продолжает пускать в приложение и записывает, сколько минут ушло ([setSpentToday]).
+ * в ночь на понедельник банк сгорает (если так настроено). Сам банк не тратится: в день трат человек
+ * включает его на сегодня ([openForToday]) — кнопкой на экране блокировки, в уведомлении или на вкладке "Банк".
+ * Тогда после лимита служба пускает в приложение и записывает, сколько минут ушло ([setSpentToday]).
  */
 class BankRepository(
     private val context: Context,
@@ -46,6 +48,48 @@ class BankRepository(
 
     /** Последние операции для истории. */
     val recentTx: Flow<List<BankTx>> = dao.observeRecent(HISTORY_SIZE)
+
+    /** Приложения, для которых банк включён на сегодня. */
+    val openedToday: Flow<Set<String>> = context.bankStore.data.map { prefs ->
+        val today = LocalDate.now().toString()
+        prefs.asMap().filter { (key, value) -> key.name.startsWith(OPEN_PREFIX) && value.toString().startsWith(today) }
+            .keys.map { it.name.removePrefix(OPEN_PREFIX) }.toSet()
+    }.distinctUntilChanged()
+
+    /**
+     * Включить банк приложения [packageName] до конца дня. Запоминаем, сколько времени уже прошло:
+     * минуты до этого момента (например, по пропуску) из банка не вычитаются.
+     */
+    suspend fun openForToday(packageName: String) {
+        if (spendableToday(packageName) <= 0) return
+        val usedMs = usageRepository.getTodayUsage()[packageName] ?: 0L
+        val baseMs = (usedMs - spentToday(packageName) * 60_000L).coerceAtLeast(0L)
+        context.bankStore.edit { it[openKey(packageName)] = "${LocalDate.now()}|$baseMs" }
+    }
+
+    /** Выключить банк приложения: остаток сохраняется, после лимита приложение снова закрывается. */
+    suspend fun closeForToday(packageName: String) {
+        context.bankStore.edit { it.remove(openKey(packageName)) }
+    }
+
+    /** Банк включён на сегодня — с какого времени за день считать траты; null — не включён. */
+    suspend fun openBaseMs(packageName: String): Long? {
+        val (day, baseMs) = context.bankStore.data.first()[openKey(packageName)]?.split("|") ?: return null
+        return if (day == LocalDate.now().toString()) baseMs.toLong() else null
+    }
+
+    /** Сколько минут банка можно потратить сегодня; 0 — банк пуст, не день трат или правило не для банка. */
+    suspend fun spendableToday(packageName: String): Int =
+        if (canSpendToday(packageName)) balance(packageName).coerceAtLeast(0) else 0
+
+    /** Сегодня день трат, и у приложения обычное правило (у "Ч/б режима" и полной блокировки банка нет). */
+    private suspend fun canSpendToday(packageName: String): Boolean {
+        val rule = ruleDao.get(packageName)?.rule ?: return false
+        return !rule.grayscaleMode && !rule.fullBlock &&
+            LocalDate.now().dayOfWeek in settingsRepository.bankSpendDays.first()
+    }
+
+    private fun openKey(packageName: String) = stringPreferencesKey(OPEN_PREFIX + packageName)
 
     fun observeBalance(packageName: String): Flow<Int> = dao.observeBalance(packageName)
 
@@ -135,10 +179,11 @@ class BankRepository(
         -(dao.spendOn(packageName, LocalDate.now().toString())?.amount ?: 0)
 
     /**
-     * Сколько всего минут банка есть на сегодня: уже потраченное сегодня + остаток.
+     * Сколько всего минут банка есть на сегодня: уже потраченное сегодня + остаток. 0 — банк не включён.
      * Служба пускает в приложение, пока время сверх лимита не превысит это число.
      */
     suspend fun todayAllowance(packageName: String): Int {
+        if (openBaseMs(packageName) == null || !canSpendToday(packageName)) return 0
         settle()
         return (dao.balance(packageName) + spentToday(packageName)).coerceAtLeast(0)
     }
@@ -180,6 +225,7 @@ class BankRepository(
     private fun startOf(day: LocalDate): Long = day.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
 
     private companion object {
+        const val OPEN_PREFIX = "open:" // ключ "open:пакет" = "дата|с какого времени считать траты"
         const val HISTORY_SIZE = 100
         const val USAGE_HISTORY_DAYS = 7L
         const val MAX_DAYS_TO_SETTLE = 60L

@@ -76,23 +76,37 @@ class RulesV2Test {
     }
 
     @Test
-    fun bankIsSpentAutomaticallyAfterLimit() {
+    fun bankIsSpentAfterLimit() {
         val limit = 30 * 60_000L
         // До лимита банк не тратится; до блокировки (лимит + банк) остаётся 80 мин
-        val before = BankPricing.autoSpend(10 * 60_000L, limit, 60)
+        val before = BankPricing.spend(10 * 60_000L, limit, 60)
         assertEquals(0, before.spentMinutes)
         assertEquals(80 * 60_000L, limit - before.checkedMs)
         // 30 мин 10 с при лимите 30 — начатая минута из банка
-        val over = BankPricing.autoSpend(30 * 60_000L + 10_000L, limit, 60)
+        val over = BankPricing.spend(30 * 60_000L + 10_000L, limit, 60)
         assertEquals(1, over.spentMinutes)
         assertTrue(over.checkedMs < limit) // ещё не блокируем
         // Лимит 30 + банк 60: на 90-й минуте блокировка, потрачено ровно 60
-        val end = BankPricing.autoSpend(90 * 60_000L, limit, 60)
+        val end = BankPricing.spend(90 * 60_000L, limit, 60)
         assertEquals(60, end.spentMinutes)
         assertEquals(limit, end.checkedMs)
         // Банк пуст или лимита нет — всё как раньше
-        assertEquals(BankPricing.AutoSpend(45 * 60_000L, 0), BankPricing.autoSpend(45 * 60_000L, limit, 0))
-        assertEquals(BankPricing.AutoSpend(45 * 60_000L, 0), BankPricing.autoSpend(45 * 60_000L, null, 60))
+        assertEquals(BankPricing.Spending(45 * 60_000L, 0), BankPricing.spend(45 * 60_000L, limit, 0))
+        assertEquals(BankPricing.Spending(45 * 60_000L, 0), BankPricing.spend(45 * 60_000L, null, 60))
+    }
+
+    /** Лимит 30, по пропуску просидели до 40-й минуты и включили банк 60 мин: эти 10 минут из банка не берём. */
+    @Test
+    fun timeBeforeOpeningBankIsNotCharged() {
+        val limit = 30 * 60_000L
+        val base = 40 * 60_000L
+        assertEquals(0, BankPricing.spend(base, limit, 60, base).spentMinutes)
+        assertEquals(15, BankPricing.spend(55 * 60_000L, limit, 60, base).spentMinutes)
+        val end = BankPricing.spend(100 * 60_000L, limit, 60, base)
+        assertEquals(60, end.spentMinutes)
+        assertEquals(limit, end.checkedMs) // банк кончился — пора блокировать
+        // Включили банк заранее, до лимита: траты всё равно начинаются с лимита
+        assertEquals(5, BankPricing.spend(35 * 60_000L, limit, 60, 10 * 60_000L).spentMinutes)
     }
 
     @Test

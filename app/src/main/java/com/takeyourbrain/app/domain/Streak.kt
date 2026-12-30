@@ -14,7 +14,9 @@ object Streak {
 
     /**
      * Итог дня. [limits] — лимиты приложений в этот день (минуты), [usageMs] — сколько ими пользовались,
-     * [bankSpent] — сколько минут куплено из банка (это честное время, не нарушение), [passes] — сколько взято пропусков.
+     * [bankSpent] — сколько минут взято из банка (это честное время, не нарушение), [passes] — сколько взято пропусков.
+     * [forgiveOver] — превышение не засчитываем (день обновления до 2.1): раньше время считалось неверно,
+     * лимит не срабатывал, и человек не виноват. Такой день нейтральный.
      */
     fun dayStatus(
         hasRules: Boolean,
@@ -22,6 +24,7 @@ object Streak {
         usageMs: Map<String, Long>,
         bankSpent: Map<String, Int>,
         passes: Int,
+        forgiveOver: Boolean = false,
     ): DayStatus {
         if (!hasRules) return DayStatus.NEUTRAL
         if (passes > 0) return DayStatus.BROKEN
@@ -29,7 +32,11 @@ object Streak {
             val usedMinutes = (usageMs[pkg] ?: 0L) / 60_000
             usedMinutes > limit + (bankSpent[pkg] ?: 0) + TOLERANCE_MINUTES
         }
-        return if (over) DayStatus.BROKEN else DayStatus.CLEAN
+        return when {
+            !over -> DayStatus.CLEAN
+            forgiveOver -> DayStatus.NEUTRAL
+            else -> DayStatus.BROKEN
+        }
     }
 
     /**

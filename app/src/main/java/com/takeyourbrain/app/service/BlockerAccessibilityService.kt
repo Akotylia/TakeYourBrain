@@ -38,13 +38,12 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
-import com.takeyourbrain.app.data.db.AppRule
-import java.time.DayOfWeek
 import java.time.LocalDateTime
 import java.time.ZoneId
 
@@ -67,7 +66,6 @@ class BlockerAccessibilityService : AccessibilityService() {
     private var rules: Map<String, RuleWithIntervals> = emptyMap()
     private var passes: List<Pass> = emptyList()
     private var focus: FocusSession? = null
-    private var bankSpendDays: Set<DayOfWeek> = AppRule.WEEKEND // в эти дни банк тратится сам
     private var warningMinutes = SettingsRepository.DEFAULT_WARNING_MINUTES
     private var dumpEnabled = false // отладочный дамп экрана в Logcat (только отладочная сборка)
 
@@ -91,8 +89,6 @@ class BlockerAccessibilityService : AccessibilityService() {
 
     // Какие предупреждения уже показаны, чтобы не повторять их каждую секунду
     private val shownWarnings = HashSet<String>()
-
-    // Ушли из приложения со временем из банка: через несколько секунд сессия закончится и остаток вернётся
 
     // Экран погас — останавливаем проверку; включился — запускаем снова
     private val screenReceiver = object : BroadcastReceiver() {
@@ -150,7 +146,14 @@ class BlockerAccessibilityService : AccessibilityService() {
             container.passRepository.recentPasses.collect { passes = it }
         }
         scope.launch {
-            container.settingsRepository.bankSpendDays.collect { bankSpendDays = it }
+            // Банк включили или выключили, поменяли дни трат — перепроверяем текущее приложение
+            combine(container.bankRepository.openedToday, container.settingsRepository.bankSpendDays) { opened, days -> opened to days }
+                .distinctUntilChanged()
+                .collect { (opened, _) ->
+                    // Банк уже включён — предупреждение с кнопкой "Использовать время из банка" больше не нужно
+                    opened.forEach { Notifications.cancelWarning(this@BlockerAccessibilityService, limitKey(it, LocalDate.now()).hashCode()) }
+                    currentPackage?.let { startMonitoring(it) }
+                }
         }
         scope.launch {
             container.focusRepository.session.collect { session ->
@@ -172,7 +175,7 @@ class BlockerAccessibilityService : AccessibilityService() {
         if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         val cls = event.className?.toString() ?: return
         // Клавиатура, всплывающие окна, шторка уведомлений — это не смена приложения
-        if (pkg != launcherPackage && !isActivity(pkg, cls)) return
+        if (pkg != launcherPackage && !isActivity(pkg, cls) && !isRuledAppInFront(pkg)) return
 
         if (dumpEnabled) Log.d(NodeDump.TAG, "открыто приложение: $pkg ($cls)")
         setGray(false) // ушли из приложения — цвета возвращаются
@@ -293,8 +296,9 @@ class BlockerAccessibilityService : AccessibilityService() {
             // Время за сегодня до этого момента (уже включает только что начатую сессию)
             var usageMs = container.usageRepository.getTodayUsage()[pkg] ?: 0L
             var lastTick = SystemClock.elapsedRealtime()
-            // Банк на сегодня: сколько минут можно взять сверх лимита (0 — не день трат или банк пуст)
-            var bankMin = bankAllowance(pkg)
+            // Банк на сегодня: сколько минут можно взять сверх лимита (0 — банк не включён, пуст или не день трат)
+            var bankMin = container.bankRepository.todayAllowance(pkg)
+            var bankBaseMs = container.bankRepository.openBaseMs(pkg) ?: 0L
             var spentMin = container.bankRepository.spentToday(pkg)
 
             while (isActive) {
@@ -326,12 +330,13 @@ class BlockerAccessibilityService : AccessibilityService() {
                 if (LocalDate.now() != day) {
                     day = LocalDate.now()
                     usageMs = 0L
-                    bankMin = bankAllowance(pkg)
+                    bankMin = 0 // новый день — банк нужно включить заново
+                    bankBaseMs = 0L
                     spentMin = 0
                 }
 
-                // Банк тратится сам: кончился лимит — время идёт из банка, пока он не кончится
-                val bank = BankPricing.autoSpend(usageMs, rule.rule.limitOn(day)?.let { it * 60_000L }, bankMin)
+                // Банк включён: кончился лимит — время идёт из банка, пока он не кончится
+                val bank = BankPricing.spend(usageMs, rule.rule.limitOn(day)?.let { it * 60_000L }, bankMin, bankBaseMs)
                 val checkedMs = bank.checkedMs
                 if (bank.spentMinutes > spentMin) {
                     if (spentMin == 0 && onScreen) showBankStartedOnce(pkg, day, bankMin - spentMin)
@@ -362,7 +367,8 @@ class BlockerAccessibilityService : AccessibilityService() {
                 if (decision != null && onScreen) {
                     // Блокируем в отдельной задаче: переход на домашний экран отменит эту проверку,
                     // а показ экрана блокировки отменяться не должен
-                    scope.launch { block(pkg, decision) }
+                    val onlyLimit = decisions.all { it.reason is BlockReason.LimitReached }
+                    scope.launch { block(pkg, decision, onlyLimit) }
                     return@launch
                 }
                 if (onScreen) {
@@ -374,16 +380,6 @@ class BlockerAccessibilityService : AccessibilityService() {
                 delay(1_000)
             }
         }
-    }
-
-    /**
-     * Сколько минут банка можно потратить сегодня в [pkg]: только в дни трат, только у правил,
-     * которые блокируют (у "Ч/б режима" банка нет). 0 — банк сегодня не действует.
-     */
-    private suspend fun bankAllowance(pkg: String): Int {
-        val rule = rules[pkg]?.rule ?: return 0
-        if (rule.grayscaleMode || LocalDate.now().dayOfWeek !in bankSpendDays) return 0
-        return container.bankRepository.todayAllowance(pkg)
     }
 
     /** Один раз за день: "лимит вышел — идёт время из банка". */
@@ -410,7 +406,8 @@ class BlockerAccessibilityService : AccessibilityService() {
      */
     private suspend fun showWarningOnce(pkg: String, warning: BlockWarning, today: LocalDate, gray: Boolean, fromBank: Boolean) {
         val key = when (warning) {
-            is BlockWarning.LimitEndsSoon -> "limit:$pkg:$today"
+            // Скоро конец лимита и скоро конец банка — два разных предупреждения
+            is BlockWarning.LimitEndsSoon -> if (fromBank) "bankend:$pkg:$today" else limitKey(pkg, today)
             is BlockWarning.AllowedPeriodEnds -> "allow:$pkg:${warning.at}"
             is BlockWarning.BlockedPeriodStarts -> "block:$pkg:${warning.at}"
         }
@@ -418,6 +415,10 @@ class BlockerAccessibilityService : AccessibilityService() {
 
         val label = container.appsRepository.getApp(pkg)?.label ?: pkg
         val strings = Notifications.localized(this)
+        // Сегодня можно взять время из банка — в уведомлении будет кнопка
+        val bankMinutes = if (warning is BlockWarning.LimitEndsSoon && !gray && !fromBank) {
+            container.bankRepository.spendableToday(pkg)
+        } else 0
         val (title, text) = when (warning) {
             is BlockWarning.LimitEndsSoon -> {
                 // Округляем вверх: 2 мин 10 с — это "осталось 3 мин"
@@ -426,7 +427,11 @@ class BlockerAccessibilityService : AccessibilityService() {
                     if (fromBank) R.string.warning_bank_title else R.string.warning_limit_title,
                     label, formatDuration(strings, minutesLeft * 60_000)
                 ) to
-                    strings.getString(if (gray) R.string.warning_limit_gray_text else R.string.warning_limit_text)
+                    when {
+                        gray -> strings.getString(R.string.warning_limit_gray_text)
+                        bankMinutes > 0 -> strings.getString(R.string.warning_limit_bank_text, formatDuration(strings, bankMinutes * 60_000L))
+                        else -> strings.getString(R.string.warning_limit_text)
+                    }
             }
             is BlockWarning.AllowedPeriodEnds ->
                 strings.getString(R.string.warning_allowed_title, label, formatTimeOfDay(this, warning.at)) to
@@ -435,8 +440,11 @@ class BlockerAccessibilityService : AccessibilityService() {
                 strings.getString(R.string.warning_blocked_title, label, formatTimeOfDay(this, warning.at)) to
                     strings.getString(if (gray) R.string.warning_blocked_gray_text else R.string.warning_blocked_text)
         }
-        Notifications.showWarning(this, key.hashCode(), title, text)
+        Notifications.showWarning(this, key.hashCode(), title, text, bankPackage = pkg.takeIf { bankMinutes > 0 })
     }
+
+    /** Ключ предупреждения "скоро конец лимита" (из него же номер уведомления). */
+    private fun limitKey(pkg: String, day: LocalDate) = "limit:$pkg:$day"
 
     /** Сделать экран чёрно-белым или вернуть цвета (если уже так — ничего не делаем). */
     private fun setGray(on: Boolean) {
@@ -450,17 +458,30 @@ class BlockerAccessibilityService : AccessibilityService() {
     }
 
     /** Увести с заблокированного приложения и показать экран блокировки. */
-    private suspend fun block(pkg: String, decision: BlockDecision) {
+    private suspend fun block(pkg: String, decision: BlockDecision, onlyLimit: Boolean = false) {
         setGray(false)
         Log.i(TAG, "Блокировка $pkg: ${decision.reason}")
         currentPackage = null // при следующем открытии приложение проверится заново
         performGlobalAction(GLOBAL_ACTION_HOME)
-        container.currentBlock.value = BlockInfo(pkg, decision)
-        delay(300) // даём домашнему экрану открыться, чтобы экран блокировки оказался поверх него
+        container.currentBlock.value = BlockInfo(pkg, decision, onlyLimit)
+        waitForHome() // чтобы экран блокировки оказался поверх домашнего, а не под ним
         startActivity(
             Intent(this, BlockActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         )
         container.blockLogRepository.log(pkg, decision.reason) // для статистики
+    }
+
+    /**
+     * Ждём, пока откроется домашний экран: обычно хватает 0,3 с, но на медленном или занятом телефоне
+     * он открывается позже и закрыл бы собой экран блокировки. Дольше 2 с не ждём.
+     */
+    private suspend fun waitForHome() {
+        delay(300)
+        val deadline = SystemClock.elapsedRealtime() + HOME_WAIT_MS
+        while (SystemClock.elapsedRealtime() < deadline) {
+            if (launcherPackage == null || rootInActiveWindow?.packageName?.toString() == launcherPackage) return
+            delay(100)
+        }
     }
 
     /** Приложение [pkg] сейчас в активном окне? (Пока нет данных — считаем, что да.) */
@@ -468,6 +489,13 @@ class BlockerAccessibilityService : AccessibilityService() {
         val active = rootInActiveWindow?.packageName?.toString() ?: return true
         return active == pkg
     }
+
+    /**
+     * Приложение с правилом вернулось на экран сразу с окном поверх (диалог, шторка внутри приложения):
+     * такое событие приходит не от Activity, но приложение уже впереди — его нужно проверять.
+     */
+    private fun isRuledAppInFront(pkg: String): Boolean =
+        (pkg in rules || isInFocus(pkg)) && rootInActiveWindow?.packageName?.toString() == pkg
 
     /** Окно — это экран приложения (Activity), а не диалог или клавиатура. */
     private fun isActivity(pkg: String, cls: String): Boolean {
@@ -497,10 +525,10 @@ class BlockerAccessibilityService : AccessibilityService() {
         const val ELEMENT_COOLDOWN_MS = 1_500L
         const val ELEMENT_SAVE_MS = 15_000L
 
+        /** Сколько самое большее ждать домашний экран перед экраном блокировки. */
+        const val HOME_WAIT_MS = 1_700L
+
         /** Отладочный дамп — не чаще раза в 3 секунды. */
         const val DUMP_INTERVAL_MS = 3_000L
-
-        /** Через сколько после ухода из приложения заканчивается время из банка (остаток возвращается). */
-        const val SESSION_END_DELAY_MS = 10_000L
     }
 }

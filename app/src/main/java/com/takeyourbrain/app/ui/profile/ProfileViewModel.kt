@@ -23,7 +23,6 @@ import kotlinx.coroutines.launch
 
 data class ProfileUiState(
     val streak: StreakInfo? = null, // null — ещё считается
-    val bankTotal: Int = 0,         // минут во всех счетах банка (у установленных приложений)
     val coins: Int = 0,
     val shopApps: List<ShopApp>? = null, // приложения, в банк которых можно купить час (null — ещё не загружены)
     val bought: Bought? = null,          // только что купили час — показать сообщение
@@ -47,13 +46,6 @@ class ProfileViewModel(
     val state: StateFlow<ProfileUiState> = _state.asStateFlow()
 
     init {
-        viewModelScope.launch {
-            bankRepository.balances.collect { balances ->
-                // Как на экране банка: удалённые с телефона приложения не считаем
-                val total = balances.filter { (pkg, minutes) -> minutes > 0 && appsRepository.getApp(pkg) != null }.values.sum()
-                _state.update { it.copy(bankTotal = total) }
-            }
-        }
         viewModelScope.launch {
             streakRepository.coins.collect { coins -> _state.update { it.copy(coins = coins) } }
         }

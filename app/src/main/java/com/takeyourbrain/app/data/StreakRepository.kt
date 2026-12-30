@@ -52,6 +52,7 @@ class StreakRepository(
 ) {
     private val mutex = Mutex()
     private val lastDayKey = stringPreferencesKey("last_day")
+    private val forgiveUntilKey = stringPreferencesKey("forgive_over_until") // до этого дня превышение не обрывает серию (2.1)
     private val rewardedKey = intPreferencesKey("trees_rewarded") // сколько деревьев нынешней серии уже дали монеты
     private val coinsKey = intPreferencesKey("coins")
     private val treesKey = intPreferencesKey("trees_total")
@@ -70,9 +71,14 @@ class StreakRepository(
         val lastDay = store.data.first()[lastDayKey]?.let(LocalDate::parse)
         if (lastDay == null) {
             // Серия только появилась: считаем с сегодняшнего дня
-            store.edit { it[lastDayKey] = today.minusDays(1).toString() }
+            store.edit {
+                it[lastDayKey] = today.minusDays(1).toString()
+                it[forgiveUntilKey] = today.minusDays(1).toString() // новая установка — прощать нечего
+            }
             return@withLock
         }
+        // Первый запуск после обновления до 2.1: время теперь считается верно, прошлые ошибки серию не обрывают
+        if (store.data.first()[forgiveUntilKey] == null) store.edit { it[forgiveUntilKey] = today.toString() }
         var day = lastDay.plusDays(1)
         while (day.isBefore(today)) {
             // Android помнит время около недели: более старые дни посчитать нельзя — они нейтральные
@@ -149,6 +155,7 @@ class StreakRepository(
         val limits = rules.filterNot { it.rule.fullBlock }
             .mapNotNull { r -> r.rule.limitOn(day)?.let { r.rule.packageName to it } }
             .toMap()
+        val forgiveUntil = context.streakStore.data.first()[forgiveUntilKey]?.let(LocalDate::parse)
         val from = startOf(day)
         val to = startOf(day.plusDays(1))
         return Streak.dayStatus(
@@ -157,6 +164,7 @@ class StreakRepository(
             usageMs = if (limits.isEmpty()) emptyMap() else usageRepository.getUsageOn(day),
             bankSpent = bankDao.spentBetween(from, to).associate { it.packageName to it.balance },
             passes = passDao.countBetween(from, to),
+            forgiveOver = forgiveUntil != null && !day.isAfter(forgiveUntil),
         )
     }
 
